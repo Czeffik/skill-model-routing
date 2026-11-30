@@ -99,7 +99,7 @@ def preview(rows):
           '`trace.jsonl`, `stderr.txt`, linked rollouts and `evidence.json` support skill order, spawn arguments, '
           'observed configurations, elapsed seconds, response usage and whole-team USD. '
           'Unavailable observations remain unknown.\n')
-    print(summary([dict(row, task='planned', route='planned') for row in rows]), flush=True)
+    print(summary([dict(row, task='planned', route='planned') for row in rows]), end='', flush=True)
 
 
 def signature():
@@ -203,7 +203,7 @@ def launch(stage, rows, config, manifest, version, frozen=None):
             print(f"Starting {row['id']}  {row['case']}  {row['arm']}  {row['model']}", flush=True)
             run_codex(directory, workspace, prompt(row), row['model'], row['effort'], config['prices'],
                       client_version=version)
-    print(summary(collect(stage)))
+    print(summary(collect(stage)), end='')
 
 
 def main():
@@ -228,7 +228,7 @@ def main():
         if plan['recommendation']:
             selected = plan['recommendation']
             print(f"Calibration selected {selected['model']} at {selected['effort']} effort.\n")
-        print(summary([row for stage in stages for row in collect(stage)]))
+        print(summary([row for stage in stages for row in collect(stage)]), end='')
         return
     config, manifest, cases = inputs()
     if args.command in (None, 'plan'):
