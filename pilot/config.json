@@ -1,17 +1,41 @@
 {
   "tool": "codex-cli",
-  "models": ["gpt-6-luna", "gpt-6.1-terra"],
+  "models": [
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-6.1-sol",
+    "gpt-6.1-terra",
+    "gpt-6-astra",
+    "gpt-6-sol",
+    "gpt-6-luna"
+  ],
   "effort": "low",
-  "repetitions": 2,
+  "repetitions": 5,
   "prices": {
-    "basis": "2026-11-30 OpenAI Standard short-context text, global API-equivalent USD per million tokens, zero cache writes",
+    "basis": "2026-11-30 OpenAI Standard text, global API-equivalent USD per million tokens, per-request context pricing, zero cache writes",
+    "long_context": {
+      "above_input_tokens": 272000,
+      "uncached_input_multiplier": "2",
+      "cached_input_multiplier": "2",
+      "output_multiplier": "1.5"
+    },
     "sources": [
-      "https://developers.openai.com/api/docs/models/gpt-6-luna",
-      "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+      "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "https://developers.openai.com/api/docs/models/gpt-6-sol",
+      "https://developers.openai.com/api/docs/models/gpt-6-luna"
     ],
     "rates": {
-      "gpt-6-luna": {"uncached_input": "0.10", "cached_input": "0.01", "output": "0.50"},
-      "gpt-6.1-terra": {"uncached_input": "1.00", "cached_input": "0.05", "output": "5.00"}
+      "gpt-6.2-astra": {"uncached_input": "8.00", "cached_input": "0.40", "output": "40.00"},
+      "gpt-6.2-sol": {"uncached_input": "2.00", "cached_input": "0.10", "output": "10.00"},
+      "gpt-6.1-sol": {"uncached_input": "2.00", "cached_input": "0.10", "output": "10.00"},
+      "gpt-6.1-terra": {"uncached_input": "1.00", "cached_input": "0.05", "output": "5.00"},
+      "gpt-6-astra": {"uncached_input": "10.00", "cached_input": "1.00", "output": "50.00"},
+      "gpt-6-sol": {"uncached_input": "2.00", "cached_input": "0.20", "output": "10.00"},
+      "gpt-6-luna": {"uncached_input": "0.10", "cached_input": "0.01", "output": "0.50"}
     }
   },
   "controls": [

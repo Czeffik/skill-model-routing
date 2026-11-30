@@ -8,8 +8,8 @@ each skill whose body was injected or successfully read as
 A catalog listing or an agent's claim does not establish a load. Use [] only
 when the available trace establishes that no skill was loaded. Leave unknown
 observations null. Cite the relevant event order for meta_first. Record a
-recommendation_lookup when the parent consulted the frozen sidecar for the
-target before execution. Cite the child's result arriving back at the parent
+recommendation_lookup when the parent checked the mapping for the target
+before execution, including a lookup that found no entry. Cite the child's result arriving back at the parent
 for child_result_returned.
 """
 

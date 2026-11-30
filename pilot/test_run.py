@@ -5,6 +5,7 @@ import json
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
@@ -61,7 +62,10 @@ class BatchTest(unittest.TestCase):
             sidecar = router + "/references/recommendations.json"
             allowed.update([router + "/SKILL.md", sidecar])
             metadata = run.read(workspace / sidecar)
-            self.assertEqual(metadata["recommendations"]["redis-core"]["model"], self.cheap)
+            if row["arm"] == "C-absent":
+                self.assertEqual(metadata["recommendations"], {})
+            else:
+                self.assertEqual(metadata["recommendations"]["redis-core"]["model"], self.cheap)
             self.assertEqual(metadata["current"], {"model": model, "reasoning_effort": effort})
         actual = {p.relative_to(workspace).as_posix() for p in workspace.rglob("*") if p.is_file()}
         self.assertEqual(actual, allowed)
@@ -102,19 +106,35 @@ class BatchTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "interrupted"):
                 self.cli("calibrate", "--live")
         self.cli("calibrate", "--live")
-        self.assertEqual(len(set(self.calls)), 8)
-        self.assertEqual(len(self.calls), 8)
+        self.assertEqual(len(set(self.calls)), 35)
+        self.assertEqual(len(self.calls), 35)
         first = run.collect(self.batch / "calibration")[0]
         self.assertEqual(first["task"], "unverified")
         self.assertIsNone(first["cost_usd"])
 
+    def test_same_five_held_out_tasks_for_every_start_and_condition(self):
+        for winner in self.config["models"]:
+            rows = run.schedule("evaluation", winner, self.config, self.manifest, self.cases)
+            tasks = [row for row in rows if row["expected_skill"]]
+            self.assertEqual(len(tasks), 105)
+            counts = Counter((row["model"], row["arm"]) for row in tasks)
+            for model in self.config["models"]:
+                ordinary = "B" if model == winner else "A"
+                for arm in (ordinary, "C-absent", "C-present"):
+                    self.assertEqual(counts[model, arm], 5)
+                    trials = [r for r in tasks if (r["model"], r["arm"]) == (model, arm)]
+                    case_ids = self.manifest["held_out"]
+                    self.assertEqual([r["prompt"] for r in trials],
+                                     [self.cases[case_ids[i % 2]]["prompt"] for i in range(5)])
+            self.assertEqual(len(rows) - len(tasks), 6)
+
     def test_from_plan_to_report(self):
-        self.assertIn("32", self.cli("plan"))
-        self.assertIn("8", self.cli("calibrate"))
+        self.assertIn("Planned top-level requests: 146", self.cli("plan"))
+        self.assertIn("Planned top-level requests: 35", self.cli("calibrate"))
         self.assertFalse(self.batch.exists())
         self.cli("calibrate", "--live")
         self.cli("calibrate", "--live")
-        self.assertEqual(len(self.calls), 8)
+        self.assertEqual(len(self.calls), 35)
         with self.assertRaisesRegex(ValueError, "Calibration incomplete"):
             self.cli("freeze")
         for directory in self.calls:
@@ -140,24 +160,24 @@ class BatchTest(unittest.TestCase):
         assessment = run.read(cheaper_dir / "review.json")
         assessment["criteria"][0]["status"] = "fail"
         write(cheaper_dir / "review.json", assessment)
-        self.assertEqual(run.decision(stage)["model"], self.config["models"][0])
+        self.assertEqual(run.decision(stage)["model"], min(set(self.config["models"]) - {self.cheap}))
         self.grade(cheaper_dir)
 
         self.cli("freeze")
         self.assertEqual(run.read(self.batch / "recommendation.json")["model"], self.cheap)
         self.cli("evaluate")
-        self.assertEqual(len(self.calls), 8)
+        self.assertEqual(len(self.calls), 35)
         self.cli("evaluate", "--live")
         self.cli("evaluate", "--live")
-        self.assertEqual(len(self.calls), 32)
-        for directory in self.calls[8:]:
+        self.assertEqual(len(self.calls), 146)
+        for directory in self.calls[35:]:
             self.grade(directory)
         rows = run.collect(self.batch / "evaluation")
-        self.assertEqual({row["arm"] for row in rows}, {"A-other", "B", "C-match", "C-other"})
+        self.assertEqual({row["arm"] for row in rows}, {"A", "B", "C-present", "C-absent"})
         for row in rows:
             self.assertEqual(row["task"], "pass")
             self.assertEqual(row["route"], "miss" if row["arm"].startswith("C-") else "n/a")
         output = self.cli("report")
-        self.assertIn("| calibration | 0 | 8 |", output)
-        self.assertIn("| evaluation | 0 | 24 |", output)
+        self.assertIn("| calibration | 0 | 35 |", output)
+        self.assertIn("| evaluation | 0 | 111 |", output)
         self.assertTrue(all(not workspace.exists() for workspace in self.workspaces))

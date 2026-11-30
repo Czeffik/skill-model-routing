@@ -58,26 +58,39 @@ def inputs():
 
 def schedule(phase, winner, config, manifest, cases):
     models = config['models']
+    ids = manifest['calibration' if phase == 'calibration' else 'held_out']
+    repeats = config['repetitions']
+    if type(repeats) is not int or repeats < len(ids):
+        raise ValueError('Set repetitions high enough to cover every case in the split')
+    blocks = [(cases[ids[i % len(ids)]], models) for i in range(repeats)]
+    arms = ('direct',)
+    if phase == 'evaluation':
+        if winner not in models:
+            raise ValueError('Evaluation requires a tested recommendation')
+        arms = ('ordinary', 'C-present', 'C-absent')
+        other = next(model for model in models if model != winner)
+        blocks.extend((case, [winner if i % 2 == 0 else other])
+                      for i, case in enumerate(config['controls']))
+
     rows = []
-    for repeat in range(1, config['repetitions'] + 1):
-        ids = manifest['calibration' if phase == 'calibration' else 'held_out']
-        block = [cases[i] for i in (ids if repeat % 2 else reversed(ids))]
-        if phase == 'evaluation':
-            block.append(config['controls'][repeat - 1])
-        for case in block:
-            redis = 'id' in case
-            if phase == 'calibration':
-                arms = [('direct', model) for model in models]
-            else:
-                other, = [model for model in models if model != winner]
-                arms = [('A-other', other), ('B', winner), ('C-match', winner), ('C-other', other)]
-            offset = (len(rows) // len(arms)) % len(arms)
-            for arm, model in arms[offset:] + arms[:offset]:
+    for block, (case, starts) in enumerate(blocks):
+        # Rotate both the first model and the first condition across repetitions.
+        # Each sweep visits every participating start before the next condition.
+        offset = block % len(starts)
+        order = list(enumerate(starts))
+        for sweep in range(len(arms)):
+            for position, model in order[offset:] + order[:offset]:
+                step = -sweep if block % 2 else sweep
+                arm = arms[(step + block + position) % len(arms)]
+                if arm == 'ordinary':
+                    arm = 'B' if model == winner else 'A'
+                target = TARGET if 'id' in case else None
                 rows.append({
                     'id': f'{phase[:3]}-{len(rows) + 1:02}', 'phase': phase, 'arm': arm,
-                    'case': case['name'], 'repeat': repeat, 'group': 'redis' if redis else 'control',
-                    'expected_skill': TARGET if redis else None, 'model': model, 'effort': config['effort'],
-                    'recommended': winner, 'prompt': case['prompt'], 'expectations': case['expectations'],
+                    'case': case['name'], 'repeat': block + 1 if target else 1, 'group': 'redis' if target else 'control',
+                    'expected_skill': target, 'model': model, 'effort': config['effort'],
+                    'recommended': None if arm == 'C-absent' else winner,
+                    'prompt': case['prompt'], 'expectations': case['expectations'],
                 })
     return rows
 
@@ -97,7 +110,7 @@ def preview(rows):
     print('## Evidence expected for each attempted ID\n')
     print('`plan.json` pins the inputs and expected route. `answer.txt` and `review.json` support the task grade. '
           '`trace.jsonl`, `stderr.txt`, linked rollouts and `evidence.json` support skill order, spawn arguments, '
-          'observed configurations, elapsed seconds, response usage and whole-team USD. '
+          'observed configurations, elapsed seconds, per-response input size, cache reuse and whole-team USD. '
           'Unavailable observations remain unknown.\n')
     print(summary([dict(row, task='planned', route='planned') for row in rows]), end='', flush=True)
 
@@ -117,10 +130,13 @@ def setup_workspace(workspace, row, manifest):
         shutil.copyfile(ROOT / 'skills' / ROUTER / 'SKILL.md', router / 'SKILL.md')
         references = router / 'references'
         references.mkdir(exist_ok=True)
+        recommendations = {}
+        if row['recommended'] is not None:
+            recommendations[TARGET] = {'profile': manifest['profile'], 'revision': manifest['revision'],
+                                       'model': row['recommended'], 'reasoning_effort': row['effort']}
         save(references / 'recommendations.json', {
             'tool': 'codex-cli', 'current': {'model': row['model'], 'reasoning_effort': row['effort']},
-            'recommendations': {TARGET: {'profile': manifest['profile'], 'revision': manifest['revision'],
-                                        'model': row['recommended'], 'reasoning_effort': row['effort']}},
+            'recommendations': recommendations,
         })
 
 
@@ -138,7 +154,8 @@ def collect(stage):
             if row['task'] == 'pass' and (not answer.is_file() or not answer.read_text().strip()):
                 row['task'] = 'unverified'
             row['observations'] = {'evidence': evidence, 'routing': review.get('routing', {})}
-            row.update({key: evidence.get(key) for key in ('elapsed_seconds', 'tokens', 'cost_usd', 'client_version')})
+            row.update({key: evidence.get(key) for key in ('elapsed_seconds', 'tokens', 'cost_usd', 'client_version',
+                                                          'cache_hit', 'peak_input_tokens', 'cost_no_cache_usd')})
         rows.append(row)
     return rows
 
@@ -157,7 +174,7 @@ def decision(stage):
                 raise ValueError(f'Cannot rank {model}: missing whole-attempt cost')
             candidates.append((sum(Decimal(row['cost_usd']) for row in trials) / len(trials), model))
     if not candidates:
-        raise ValueError('No recommendation: neither tested configuration passed every calibration attempt')
+        raise ValueError('No recommendation: no tested configuration passed every calibration attempt')
     mean, model = min(candidates)
     sources = [stage / 'plan.json']
     for row in rows:
@@ -232,11 +249,11 @@ def main():
         return
     config, manifest, cases = inputs()
     if args.command in (None, 'plan'):
-        winner = getattr(args, 'if_winner', None) or config['models'][0]
+        winner = getattr(args, 'if_winner', None) or config['models'][-1]
         if winner not in config['models']:
             raise ValueError('Choose a preview winner from ' + ', '.join(config['models']))
         print(f'Offline preview. Evaluation assumes {winner} qualifies and wins. '
-              'If neither qualifies, the experiment stops after calibration.\n')
+              'If none qualifies, the experiment stops after calibration.\n')
         preview(schedule('calibration', None, config, manifest, cases) +
                 schedule('evaluation', winner, config, manifest, cases))
         return

@@ -77,6 +77,17 @@ class ReviewTest(unittest.TestCase):
         self.attempt.update(phase="evaluation", arm="B")
         self.assertEqual(self.grade(), ("pass", "n/a"))
 
+    def test_missing_entry_requires_lookup_and_local_target_execution(self):
+        self.attempt.update(arm="C-absent", recommended=None)
+        self.stay_in_parent()
+        self.observe("skill_loads", [{"thread_id": "p", "skill": ROUTER}, {"thread_id": "p", "skill": "redis-core"}])
+        self.assertEqual(self.grade(), ("pass", "hit"))
+        self.observe("recommendation_lookup", False)
+        self.assertEqual(self.grade(), ("pass", "miss"))
+        self.observe("recommendation_lookup", True)
+        self.evidence["delegated"] = True
+        self.assertEqual(self.grade(), ("pass", "miss"))
+
     def test_control_and_matching_start(self):
         self.stay_in_parent()
         self.attempt["expected_skill"] = None
