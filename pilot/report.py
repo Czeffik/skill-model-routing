@@ -33,13 +33,24 @@ def _tokens(row):
     return [usage.get(field) for field in TOKEN_FIELDS]
 
 
-def _cost(attempts):
-    return _sum_complete(row.get("cost_usd") for row in attempts)
+def _cost(attempts, field="cost_usd"):
+    return _sum_complete(row.get(field) for row in attempts)
+
+
+def _cache_hit(row):
+    observed = row.get("cache_hit")
+    if observed is not None:
+        return observed
+    # Older batches already recorded reconciled team-wide cache reads.
+    cached = (row.get("tokens") or {}).get("cached_input")
+    return cached > 0 if cached is not None else None
 
 
 def _expected_execution(row):
     if row["phase"] == "calibration":
         return "direct (explicit skill)"
+    if row["arm"] == "C-absent" and row["expected_skill"]:
+        return "stay (no recommendation)"
     if not row["arm"].startswith("C-") or not row["expected_skill"] or not row.get("recommended"):
         return "ordinary"
     model = row["recommended"]
@@ -112,7 +123,7 @@ def _metrics(rows):
     count = len(attempts)
     planned = len(rows) - count
     if not count:
-        return [planned, 0, "planned", "planned", "planned", "planned", "planned", "planned", "planned"]
+        return [planned, 0] + ["planned"] * 8
 
     passes = tasks["pass"]
     rate = f"{passes}/{count} ({100 * passes / count:.1f}%)"
@@ -132,7 +143,43 @@ def _metrics(rows):
         _quantity(tokens),
         _quantity(cost),
         f"{per_pass:.8g}" if per_pass is not None else "unknown",
+        f"{cost / count:.8g}" if cost is not None else "unknown",
     ]
+
+
+def _cache_metrics(rows):
+    attempts = [row for row in rows if row["task"] != "planned"]
+    if not attempts:
+        return ["planned"] * 5
+    hits = Counter(_cache_hit(row) for row in attempts)
+    known = hits[True] + hits[False]
+    frequency = f"{hits[True]}/{known} ({100 * hits[True] / known:.1f}%)" if known else "unknown"
+    uncached = _sum_complete(_tokens(row)[0] for row in attempts)
+    cached = _sum_complete(_tokens(row)[1] for row in attempts)
+    share = "unknown"
+    if cached is not None and uncached is not None and cached + uncached > 0:
+        share = f"{100 * cached / (cached + uncached):.1f}%"
+    peaks = [row.get("peak_input_tokens") for row in attempts]
+    peak = max(peaks) if None not in peaks else None
+    return [frequency, hits[None], share, _quantity(peak), _quantity(_cost(attempts, "cost_no_cache_usd"))]
+
+
+def _savings(baseline, present):
+    """Compare the same planned workload only after every request has been attempted."""
+    if any(row["task"] == "planned" for row in baseline + present):
+        return "pending"
+    def workload(rows):
+        return Counter((row["case"], row.get("repeat")) for row in rows)
+    if not baseline or workload(baseline) != workload(present):
+        return "unmatched"
+    costs = []
+    for arm in (baseline, present):
+        cost = _cost(arm)
+        passes = sum(row["task"] == "pass" for row in arm)
+        if cost is None or not passes:
+            return "unknown"
+        costs.append(cost / passes)
+    return f"{costs[0] - costs[1]:.8g}"
 
 
 def summary(rows):
@@ -148,26 +195,48 @@ def summary(rows):
         phase = row["phase"]
         by_arm[(phase, row["group"], row["arm"], row["model"])].append(row)
         by_phase[phase].append(row)
-        economics = [*_tokens(row), row.get("elapsed_seconds"), row.get("cost_usd")]
+        economics = [*_tokens(row), row.get("elapsed_seconds"), row.get("cost_usd"),
+                     _flag(_cache_hit(row)), row.get("peak_input_tokens"), row.get("cost_no_cache_usd")]
         details.append([
             row["id"], phase, row["group"], row["case"], row["arm"], row["model"],
             row["effort"], row["expected_skill"] or "none", _expected_execution(row), row["task"], row["route"],
             *("planned" if row["task"] == "planned" else _quantity(value) for value in economics),
         ])
 
-    arms = [list(key) + _metrics(by_arm[key]) for key in sorted(by_arm)]
+    # Keep the conditions for the same starting model next to each other.
+    keys = sorted(by_arm, key=lambda key: (key[0], key[1], key[3], key[2]))
+    arms = [list(key) + _metrics(by_arm[key]) for key in keys]
+    comparisons = []
+    for phase, group, arm, model in keys:
+        if phase == "evaluation" and arm == "C-present":
+            present = by_arm[phase, group, arm, model]
+            absent = by_arm.get((phase, group, "C-absent", model), [])
+            ordinary = by_arm.get((phase, group, "A", model), []) or by_arm.get((phase, group, "B", model), [])
+            comparisons.append([group, model, _savings(absent, present), _savings(ordinary, present)])
     stages = []
-    for phase in sorted(by_phase):
-        group = by_phase[phase]
+    for phase, group in [*sorted(by_phase.items()), ("All phases", rows)]:
         attempts = [row for row in group if row["task"] != "planned"]
-        cost = _quantity(_cost(attempts)) if attempts else "planned"
-        stages.append([phase, len(group) - len(attempts), len(attempts), cost])
+        costs = [_quantity(_cost(attempts, field)) if attempts else "planned"
+                 for field in ("cost_usd", "cost_no_cache_usd")]
+        stages.append([phase, len(group) - len(attempts), len(attempts), *costs])
+
+    comparison_section = []
+    if comparisons:
+        comparison_section = [
+            "## Savings per accepted task",
+            "Each cell subtracts C-present USD per pass from its comparator at the same starting model. "
+            "Positive values indicate savings. Each comparison includes routing misses, failed answers "
+            "and unverified answers. The workloads must cover the same cases and repetitions.",
+            _table(["Group", "Requested parent", "USD saved vs C-absent", "USD saved vs ordinary (A or B)"],
+                   comparisons),
+        ]
 
     return "\n\n".join([
         "## Attempts",
         _table(
             ["ID", "Phase", "Group", "Case", "Arm", "Requested parent", "Effort", "Expected target",
-             "Expected execution", "Task", "Route", "Uncached input", "Cached input", "Output", "Seconds", "USD"],
+             "Expected execution", "Task", "Route", "Uncached input", "Cached input", "Output", "Seconds", "USD",
+             "Cache hit", "Peak input tokens", "Fixed-traffic uncached USD"],
             details,
         ),
         "## Observed routing",
@@ -175,24 +244,33 @@ def summary(rows):
         "limits what that attempt establishes about the recommended configuration.",
         _table(
             ["ID", "Observed parent (effort)", "Start vs request", "Delegated", "Requested child (effort)",
-             "Observed child (effort)", "Loaded skills (thread)", "Router first", "Recommendation read", "Fallback reason"],
+             "Observed child (effort)", "Loaded skills (thread)", "Router first", "Recommendation map checked", "Fallback reason"],
             [_observed_row(row) for row in rows if row["task"] != "planned"],
         ),
         "## Costs and outcomes by starting configuration",
-        "For a different starting model, compare A-other with B and C-other. "
-        "For a matching start, B also serves as the ordinary-session baseline for C-match. "
+        "B starts directly on the selected configuration and also serves as its ordinary-session baseline. "
         "Each B request appears once in the totals.",
         _table(
             ["Phase", "Group", "Arm", "Requested parent", "Planned", "Attempted",
              "Pass / attempted", "Fail / unverified", "Route hit / miss / unknown / n/a",
-             "Mean seconds", "Total tokens", "Total USD", "USD per pass"],
+             "Mean seconds", "Total tokens", "Total USD", "USD per pass", "Mean USD per attempt"],
             arms,
         ),
         "USD per pass divides the cost of all attempted requests in the row by the number "
         "of passes. A missing measurement makes its aggregate unknown. Zero passes also "
         "make USD per pass unknown. Total tokens sum uncached input, cached input and output.",
+        *comparison_section,
+        "## Cache and context by starting configuration",
+        "A hit means at least one cached input token anywhere in the request. Hit frequency uses attempts "
+        "with known hit status. The cached input share divides total cached tokens by all input tokens. "
+        "Peak input is the largest input token count for one model response across the parent and children. "
+        "Fixed-traffic uncached USD reprices the observed token traffic at full input rates. Real executions "
+        "with caching disabled can produce different traffic and latency.",
+        _table(["Phase", "Group", "Arm", "Requested parent", "Hits / known", "Unknown hit status",
+                "Cached input share", "Peak input tokens", "Fixed-traffic uncached USD"],
+               [list(key) + _cache_metrics(by_arm[key]) for key in keys]),
         "## Experimental spend by phase",
         "These totals count physical requests across the experiment. The arm rows above "
         "give the cost of serving a request under each policy.",
-        _table(["Phase", "Planned", "Attempted", "Total USD"], stages),
+        _table(["Phase", "Planned", "Attempted", "Total USD", "Fixed-traffic uncached USD"], stages),
     ]) + "\n"

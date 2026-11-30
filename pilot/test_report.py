@@ -71,3 +71,42 @@ class ReportTest(unittest.TestCase):
         self.assertIn("| 2 | " + " | ".join(["unknown"] * 9) + " |", report)
         self.assertIn("| evaluation | redis | B | parent | 0 | 1 | 1/1", report)
         self.assertNotIn("invented", report)
+
+    def test_matched_savings_include_routing_misses_and_all_failed_attempt_costs(self):
+        rows = [
+            attempt("1", arm="A", task="pass", cost_usd="0.10"),
+            attempt("2", arm="A", task="pass", cost_usd="0.14"),
+            attempt("3", arm="C-absent", recommended=None, task="pass", cost_usd="0.09"),
+            attempt("4", arm="C-absent", recommended=None, task="pass", cost_usd="0.13"),
+            attempt("5", arm="C-present", task="pass", route="miss", cost_usd="0.04"),
+            attempt("6", arm="C-present", task="fail", route="hit", cost_usd="0.09"),
+        ]
+        report = summary(rows)
+        self.assertIn("| redis | parent | -0.02 | -0.01 |", report)
+        self.assertIn("| stay (no recommendation) | pass |", report)
+        self.assertIn("| All phases | 0 | 6 | 0.59 | unknown |", report)
+
+        rows[1]["case"] = "different-case"
+        self.assertIn("| redis | parent | -0.02 | unmatched |", summary(rows))
+        rows[3]["task"] = "planned"
+        self.assertIn("| redis | parent | pending | unmatched |", summary(rows))
+        rows[5]["cost_usd"] = None
+        self.assertIn("| All phases | 1 | 5 | unknown |", summary(rows))
+
+    def test_cache_share_weights_input_size_and_peak_counts_one_response(self):
+        rows = [
+            attempt("1", task="pass", route="hit", tokens={"uncached_input": 9, "cached_input": 1, "output": 3},
+                    cost_usd="0.01", cache_hit=True, peak_input_tokens=10, cost_no_cache_usd="0.011"),
+            attempt("2", task="fail", route="miss", tokens={"uncached_input": 80, "cached_input": 0, "output": 7},
+                    cost_usd="0.04", cache_hit=False, peak_input_tokens=53, cost_no_cache_usd="0.04"),
+        ]
+        result = summary(rows)
+        # 1/90 of the total input has a cache hit, despite half the attempts having hits.
+        self.assertIn("| parent | 1/2 (50.0%) | 0 | 1.1% | 53 | 0.051 |", result)
+        self.assertIn("| unknown | 0.04 | no | 53 | 0.04 |", result)
+        self.assertIn("| 100 | 0.05 | 0.05 | 0.025 |", result)
+        self.assertIn("| All phases | 0 | 2 | 0.05 | 0.051 |", result)
+        rows.append(attempt("3", task="unverified"))
+        incomplete = summary(rows)
+        self.assertIn("| 1/2 (50.0%) | 1 | unknown | unknown | unknown |", incomplete)
+        self.assertIn("| All phases | 0 | 3 | unknown | unknown |", incomplete)
