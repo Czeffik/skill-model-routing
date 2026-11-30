@@ -2,7 +2,7 @@
 
 import unittest
 
-from codex_client import _spawns, _usage
+from codex_client import _spawns, _turn_configuration, _usage
 
 
 def event(kind, **payload):
@@ -33,6 +33,26 @@ class ThreadEvidenceTest(unittest.TestCase):
         self.record["payload"]["thread_token_usage"]["output_tokens"] += 1
         with self.assertRaisesRegex(ValueError, "reconcile"):
             _usage([self.context, self.record, self.complete], self.thread, "root", set())
+
+    def test_missing_output_in_child_response_is_not_zero(self):
+        del self.usage["output_tokens"]
+        del self.record["payload"]["thread_token_usage"]["output_tokens"]
+        with self.assertRaisesRegex(ValueError, "Missing input, cached-input or output"):
+            _usage([self.context, self.record, self.complete], self.thread, "root", set())
+
+    def test_inconsistent_response_total_is_unpriced_even_if_thread_total_matches(self):
+        self.usage["total_tokens"] += 1
+        self.record["payload"]["thread_token_usage"] = dict(self.usage)
+        with self.assertRaisesRegex(ValueError, "input plus output"):
+            _usage([self.context, self.record, self.complete], self.thread, "root", set())
+
+    def test_database_setting_applied_only_if_all_own_turns_agree(self):
+        db = {"model": "model-b", "effort": "low"}
+        events = [event("turn_context", turn_id="inherited", model="model-a", effort="high"),
+                  event("turn_context", turn_id="first", model="model-b", effort="high"),
+                  event("turn_context", turn_id="second", model="model-b", effort="low")]
+        self.assertEqual(_turn_configuration(events, {"second"}, db), db)
+        self.assertEqual(_turn_configuration(events, {"first", "second"}, db), dict(model="model-b", effort=None))
 
     def test_long_context_or_missing_cache_writes_keep_token_counts(self):
         events = [self.context, self.record, self.complete]

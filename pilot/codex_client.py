@@ -26,6 +26,7 @@ LEFT JOIN thread_spawn_edges e ON e.child_thread_id = team.id
 ORDER BY t.created_at_ms, t.id
 """
 TOKEN_FIELDS = ("uncached_input", "cached_input", "output")
+REQUIRED_COUNTS = {"input_tokens", "cached_input_tokens", "output_tokens"}
 
 
 def _command(directory, workspace, model, effort, codex_home):
@@ -68,6 +69,15 @@ def _jsonl(path):
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
 
 
+def _turn_configuration(events, own_turns, database):
+    """Only certify a single configuration if all billed turns and the thread row agree."""
+    contexts = [e["payload"] for e in events if e["type"] == "turn_context"
+                and e["payload"]["turn_id"] in own_turns]
+    covered = {context["turn_id"] for context in contexts}
+    return {key: value if contexts and covered == own_turns and all(c.get(key) == value for c in contexts) else None
+            for key, value in database.items()}
+
+
 def _usage(events, thread, root_id, seen_ids):
     """Use only this thread's records. Fork rollouts can repeat ancestor history."""
     totals = Counter()
@@ -82,7 +92,7 @@ def _usage(events, thread, root_id, seen_ids):
         if event["type"] != "token_usage_record" or data["thread_id"] != thread["thread_id"]:
             continue
         rid = data["response_id"]
-        if not rid or data["session_id"] != root_id or contexts.get(data["turn_id"]) != thread["model"]:
+        if not rid or not thread["model"] or data["session_id"] != root_id or contexts.get(data["turn_id"]) != thread["model"]:
             raise ValueError("Usage lacks a verified session and model")
         if rid in own_responses and own_responses[rid] == data:
             continue
@@ -91,12 +101,18 @@ def _usage(events, thread, root_id, seen_ids):
         seen_ids.add(rid)
         own_responses[rid] = data
         use = dict(data["usage"])
+        if not REQUIRED_COUNTS.issubset(use):
+            raise ValueError("Missing input, cached-input or output count in response usage")
         if use.get("cache_write_input_tokens") is None:
             use.pop("cache_write_input_tokens", None)
         if any(type(n) is not int or n < 0 for n in use.values()):
             raise ValueError("Invalid token count")
         if use["cached_input_tokens"] > use["input_tokens"]:
             raise ValueError("Cached input exceeds total input")
+        if use.get("reasoning_output_tokens", 0) > use["output_tokens"]:
+            raise ValueError("Reasoning tokens exceed total output")
+        if "total_tokens" in use and use["total_tokens"] != use["input_tokens"] + use["output_tokens"]:
+            raise ValueError("Response total differs from input plus output")
         # Both pilot models use a different tariff above 272K input per response.
         standard_price = standard_price and use["input_tokens"] <= 272_000 and use.get("cache_write_input_tokens") == 0
         totals.update(use)
@@ -172,6 +188,8 @@ def collect(directory, database, result, prices):
         rollouts.mkdir(exist_ok=True)
         for row in rows:
             thread = dict(row)
+            thread["database_configuration"] = {key: thread[key] for key in ("model", "effort")}
+            thread.update(model=None, effort=None)
             source = thread.pop("rollout_path")
             thread["rollout"] = None
             result["threads"].append(thread)
@@ -180,12 +198,18 @@ def collect(directory, database, result, prices):
                 shutil.copyfile(source, path)
                 thread["rollout"] = str(path.relative_to(directory))
         for thread in result["threads"]:
-            if not thread["rollout"] or not thread["model"]:
-                raise ValueError("Missing linked thread rollout or model")
+            if not thread["rollout"]:
+                raise ValueError("Missing linked thread rollout")
             events = _jsonl(directory / thread["rollout"])
+            settings = [e["payload"]["thread_settings"] for e in events if e["type"] == "event_msg"
+                        and e["payload"].get("type") == "thread_settings_applied"
+                        and e["payload"].get("thread_id") == thread["thread_id"]]
+            tiers = [item.get("service_tier") for item in settings]
+            thread["service_tiers"] = list(dict.fromkeys(tiers))
             own_turns = {e["payload"]["turn_id"] for e in events if e["type"] == "token_usage_record"
                          and e["payload"]["thread_id"] == thread["thread_id"]}
             thread["own_turn_ids"] = sorted(own_turns)
+            thread.update(_turn_configuration(events, own_turns, thread["database_configuration"]))
             children = {row["role"] for row in rows if row["parent_thread_id"] == thread["thread_id"]}
             result["spawn_requests"].extend(_spawns(events, thread["thread_id"], own_turns, children))
             usage, count, standard_price = _usage(events, thread, root, seen)
@@ -193,22 +217,21 @@ def collect(directory, database, result, prices):
                           cached_input=usage["cached_input_tokens"], output=usage["output_tokens"])
             thread.update(tokens=tokens, responses=count)
             all_usage[thread["thread_id"]] = usage
-            priceable = priceable and standard_price and thread["provider"] == "openai"
+            priceable = priceable and standard_price and thread["provider"] == "openai" and set(tiers) == {"default"}
         if any(set(e.get("item", {}).get("receiver_thread_ids", [])) - known for e in trace):
             raise ValueError("A child seen by the CLI is missing from the team")
         if any(not request["verified"] for request in result["spawn_requests"]):
             raise ValueError("Missing linked child or unverified spawn receipt")
         root_usage = trace[-1].get("usage", {})
-        required_counts = {"input_tokens", "cached_input_tokens", "output_tokens"}
-        if trace[-1]["type"] != "turn.completed" or not required_counts.issubset(root_usage):
+        if trace[-1]["type"] != "turn.completed" or not REQUIRED_COUNTS.issubset(root_usage):
             raise ValueError("Missing final root usage in CLI trace")
         for k, v in root_usage.items():
-            if (k in required_counts or k in all_usage[root]) and all_usage[root].get(k) != v:
+            if (k in REQUIRED_COUNTS or k in all_usage[root]) and all_usage[root].get(k) != v:
                 raise ValueError("Root usage disagrees with CLI trace")
         result["delegated"] = len(rows) > 1
         result["tokens"] = {key: sum(t["tokens"][key] for t in result["threads"]) for key in TOKEN_FIELDS}
         if not priceable or not prices.get("basis"):
-            raise ValueError("Tariff requires OpenAI short-context usage, zero cache writes and a price basis")
+            raise ValueError("Tariff requires an observed default OpenAI tier, short context, zero cache writes and a price basis")
         cost = Decimal(0)
         for thread in result["threads"]:
             amount = _price(thread["tokens"], prices["rates"][thread["model"]])
