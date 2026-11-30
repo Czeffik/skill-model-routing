@@ -10,7 +10,7 @@
     "gpt-6-luna"
   ],
   "effort": "low",
-  "repetitions": 5,
+  "repetitions": 3,
   "prices": {
     "basis": "2026-11-30 OpenAI Standard text, global API-equivalent USD per million tokens, per-request context pricing, zero cache writes",
     "long_context": {

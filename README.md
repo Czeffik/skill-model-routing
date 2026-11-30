@@ -18,33 +18,37 @@ python3 pilot/run.py plan --if-winner gpt-6.1-terra
 python3 -m unittest discover -s pilot -v
 ```
 
-The preview prints every session, the exact user messages, expected routing, evidence and output tables. It defaults to a hypothetical Luna win. The second command shows the Terra branch. The first 35 sessions calibrate all seven starting models. A qualifying recommendation unlocks 70 held-out Redis sessions with the router (five per start with an entry and five without), 35 ordinary Redis baselines and six no-skill controls. The 146 sessions include the direct baseline B once. An inconclusive calibration stops the comparison after its first stage. [Offline preview](pilot/dry-run.md) · [Experiment protocol](PROTOCOL.md) · [Redis cases and revision](pilot/workload/README.md)
+The preview prints every session, the exact user messages, expected routing, evidence and output tables. It defaults to a hypothetical Luna win. The second command shows the Terra branch. The first 21 sessions calibrate all seven starting models. A qualifying recommendation unlocks 42 held-out Redis sessions with the router (three per start with an entry and three without), 21 ordinary Redis baselines and six no-skill controls. The 90 sessions include the direct baseline B once. An inconclusive calibration stops the comparison after its first stage. [Offline preview](pilot/dry-run.md) · [Experiment protocol](PROTOCOL.md) · [Redis cases and revision](pilot/workload/README.md)
 
 ## Run and inspect one live batch
 
 A live batch needs an authenticated `codex` on `PATH` with access to all seven candidates. The adapter was checked against `codex-cli 0.171.0-alpha.13.2`. Model availability in the local catalog does not guarantee account access. If global Codex AGENTS instructions are active, select a clean authenticated Codex home for the batch. Keep one batch directory for calibration, freezing and evaluation. Use the `runs/` directory for raw local evidence.
 
-1. Preview calibration, then explicitly launch its 35 new sessions when ready to spend.
+A new Codex chat can run calibration from this checkout using the following instruction:
+
+> Read AGENTS.md, README.md and PROTOCOL.md. Preview calibration in `runs/redis-3x`. For a fresh batch, expect 21 sessions (seven models, three attempts each). Run the live calibration, review the evidence for each attempt, report the costs and freeze the recommendation if the criteria are met. Stop before held-out evaluation.
+
+1. Preview calibration, then explicitly launch its 21 new sessions when ready to spend.
 
    ```sh
-   python3 pilot/run.py calibrate --batch runs/redis-01
-   python3 pilot/run.py calibrate --batch runs/redis-01 --live
+   python3 pilot/run.py calibrate --batch runs/redis-3x
+   python3 pilot/run.py calibrate --batch runs/redis-3x --live
    ```
 
 2. Grade each `calibration/cal-*/answer.txt` against its five criteria in `review.json`. Set each criterion to `pass`, `fail` or `unverified` and cite the answer or explain the omission. Inspect `evidence.json`, `trace.jsonl` and the linked `rollouts/` for routing. Enter the observed loaded skills with thread IDs and references to the successful reads or injected skill bodies. Keep values `null` when the evidence is insufficient. Offline grading adds no model charges.
 
-3. Freeze and preview the comparison. The freeze needs all 35 reviewed runs and a measured price for each qualifying configuration. It records the winner and hashes the calibration inputs. Evaluation checks the evidence, code, protocol, prices and client version against that freeze.
+3. Freeze and preview the comparison. The freeze needs all 21 reviewed runs and a measured price for each qualifying configuration. It records the winner and hashes the calibration inputs. Evaluation checks the evidence, code, protocol, prices and client version against that freeze.
 
    ```sh
-   python3 pilot/run.py freeze --batch runs/redis-01
-   python3 pilot/run.py evaluate --batch runs/redis-01
+   python3 pilot/run.py freeze --batch runs/redis-3x
+   python3 pilot/run.py evaluate --batch runs/redis-3x
    ```
 
-4. To spend on the displayed comparison, launch the 111 evaluation sessions. Grade `evaluation/eva-*/review.json` using the same procedure. In C, cite whether the meta-skill ran first, whether the parent checked the mapping when a target applied, including an empty lookup, and whether a dispatched child's result returned. Use `fallback_reason` for an observed bypass or limitation. Run the report at any point to see pending or unverified rows.
+4. To spend on the displayed comparison, launch the 69 evaluation sessions. Grade `evaluation/eva-*/review.json` using the same procedure. In C, cite whether the meta-skill ran first, whether the parent checked the mapping when a target applied, including an empty lookup, and whether a dispatched child's result returned. Use `fallback_reason` for an observed bypass or limitation. Run the report at any point to see pending or unverified rows.
 
    ```sh
-   python3 pilot/run.py evaluate --batch runs/redis-01 --live
-   python3 pilot/run.py report --batch runs/redis-01 > runs/redis-01/summary.md
+   python3 pilot/run.py evaluate --batch runs/redis-3x --live
+   python3 pilot/run.py report --batch runs/redis-3x > runs/redis-3x/summary.md
    ```
 
 Repeating a live stage starts only previously unclaimed IDs. An interrupted or inconclusive attempt keeps its row. Children, corrections and internal retries belong to that same request. The count shown before launch covers top-level sessions. Model calls within a session can vary. The report gives each attempt’s USD, mean USD per attempt, total USD per arm, phase and batch, and USD per accepted task. It also shows cache hits, the share of cached input tokens, peak input tokens in a single model call and the hypothetical cost of the same traffic at full input prices.

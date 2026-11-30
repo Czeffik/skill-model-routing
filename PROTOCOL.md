@@ -6,9 +6,9 @@ Can the least expensive passing Codex configuration do the work? Does starting e
 
 The pilot uses four text-advice cases from Redis. IDs 1 and 2 cover profile caching and unique membership. Reserve IDs 3 and 4 (leaderboard ranking and key cleanup) for evaluation. All four exercise key naming. Repetitions measure variability on these prompts. Two held-out cases cannot establish a reliable rate for the general Redis workload. Published upstream results inform workload selection only. [Workload and pinned sources](pilot/workload/README.md)
 
-Run the target skill directly at low reasoning effort on GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Astra, GPT-6 Sol and GPT-6 Luna. Each model gets the same five requests, alternating cases 1 and 2 in a 3:2 mix. This is five attempts per model, 35 physical sessions. See the [dated configurations and prices](pilot/config.json).
+Run the target skill directly at low reasoning effort on GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Astra, GPT-6 Sol and GPT-6 Luna. Each model gets the same three requests, alternating cases 1 and 2 in a 2:1 mix. This is three attempts per model, 21 physical sessions. See the [dated configurations and prices](pilot/config.json).
 
-The threshold is **five accepted answers out of five**, each meeting all five upstream expectations. Verify the observed configuration and skill use. Among qualifying configurations, freeze the one with the lowest whole-team USD per pass. Use the model ID to break an exact tie. An incomplete comparison or an empty qualifying set yields no recommendation. Keep this choice, version and pricing fixed during evaluation.
+The threshold is **three accepted answers out of three**, each meeting all five upstream expectations. Verify the observed configuration and skill use. Among qualifying configurations, freeze the one with the lowest whole-team USD per pass. Use the model ID to break an exact tie. An incomplete comparison or an empty qualifying set yields no recommendation. Keep this choice, version and pricing fixed during evaluation.
 
 ## 2. Compare the user paths
 
@@ -20,11 +20,11 @@ The seven model names are **starting models**. One recommendation applies to the
 | C-absent | Target and router. The recommendation file has an empty mapping. | Cost of discovering the skill, checking the mapping and completing the task locally. |
 | C-present | Same installation, with the frozen entry in the mapping. | Cost of respecting the recommendation, staying when the start matches or handing off when it differs. |
 
-Each condition and starting model gets the same five Redis requests, alternating held-out cases 3 and 4 in a 3:2 mix. This yields **70 routed requests** (seven starts × two recommendation states × five attempts) and **35 ordinary baselines**. Keeping the router in both C arms isolates the effect of supplying the entry. Comparing C-present to ordinary measures the saving for a user enabling the whole mechanism. Comparing each ordinary start to B measures direct model selection. B is counted once.
+Each condition and starting model gets the same three Redis requests, alternating held-out cases 3 and 4 in a 2:1 mix. This yields **42 routed requests** (seven starts × two recommendation states × three attempts) and **21 ordinary baselines**. Keeping the router in both C arms isolates the effect of supplying the entry. Comparing C-present to ordinary measures the saving for a user enabling the whole mechanism. Comparing each ordinary start to B measures direct model selection. B is counted once.
 
-Two extra no-skill controls each run in all three conditions. Arithmetic starts on the winner. Alphabetization starts on the first different model in the configured list. Report these six controls separately from the Redis workload. With successful calibration the full schedule has **35 + 70 + 35 + 6 = 146 top-level requests**. A child or an internal retry adds calls and cost to its original request.
+Two extra no-skill controls each run in all three conditions. Arithmetic starts on the winner. Alphabetization starts on the first different model in the configured list. Report these six controls separately from the Redis workload. With successful calibration the full schedule has **21 + 42 + 21 + 6 = 90 top-level requests**. A child or an internal retry adds calls and cost to its original request.
 
-Each attempt starts a fresh CLI session. Rotate the first model and the order of conditions across repetitions to vary their exposure to previously used prefixes. Run the three conditions in sweeps across models. A fresh chat cannot establish that the provider cache was cold. Five attempts on two prompts give a descriptive comparison for this workload.
+Each attempt starts a fresh CLI session. Rotate the first model and the order of conditions across repetitions to vary their exposure to previously used prefixes. Run the three conditions in sweeps across models. A fresh chat cannot establish that the provider cache was cold. Three attempts on two prompts give a descriptive comparison for this workload.
 
 ## 3. Grade and account
 
