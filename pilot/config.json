@@ -1,0 +1,29 @@
+{
+  "tool": "codex-cli",
+  "models": ["gpt-6-luna", "gpt-6.1-terra"],
+  "effort": "low",
+  "repetitions": 2,
+  "prices": {
+    "basis": "2026-11-30 OpenAI Standard short-context text, global API-equivalent USD per million tokens, zero cache writes",
+    "sources": [
+      "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "https://developers.openai.com/api/docs/models/gpt-6.1-terra"
+    ],
+    "rates": {
+      "gpt-6-luna": {"uncached_input": "0.10", "cached_input": "0.01", "output": "0.50"},
+      "gpt-6.1-terra": {"uncached_input": "1.00", "cached_input": "0.05", "output": "5.00"}
+    }
+  },
+  "controls": [
+    {
+      "name": "count-chairs",
+      "prompt": "A room has six rows of eight chairs. How many chairs are there?",
+      "expectations": ["The answer gives 48 chairs."]
+    },
+    {
+      "name": "sort-names",
+      "prompt": "Put these names in alphabetical order: Mira, Ada, Theo.",
+      "expectations": ["The answer lists Ada, Mira and Theo in that order."]
+    }
+  ]
+}
