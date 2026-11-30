@@ -1,0 +1,7 @@
+# Project instructions
+
+Work with the maintainer in Polish. Write repository content, code, prompts, fixtures, and published results in English. Read the README and experiment protocol before changing the pilot. Keep this file current when project conventions change. Make small, reviewable commits.
+
+The unit of comparison is a user's complete request. Preserve upstream skill files and natural held-out prompts. Keep rubrics, run plans and results outside participant workspaces. Record task quality, observed routing and whole-team economics independently. Preserve missing evidence as unknown.
+
+Keep the default pilot offline. Display the exact plan before an opt-in live run. Keep calibration, recommendation freeze and held-out evaluation separate. Never publish a simulated observation as a measurement.
