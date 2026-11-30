@@ -83,7 +83,6 @@ def _usage(events, thread, root_id, seen_ids):
     totals = Counter()
     contexts = {}
     final = None
-    standard_price = True
     own_responses = {}
     for event in events:
         data = event["payload"]
@@ -113,8 +112,6 @@ def _usage(events, thread, root_id, seen_ids):
             raise ValueError("Reasoning tokens exceed total output")
         if "total_tokens" in use and use["total_tokens"] != use["input_tokens"] + use["output_tokens"]:
             raise ValueError("Response total differs from input plus output")
-        # Both pilot models use a different tariff above 272K input per response.
-        standard_price = standard_price and use["input_tokens"] <= 272_000 and use.get("cache_write_input_tokens") == 0
         totals.update(use)
         final = data["thread_token_usage"]
     if final is None:
@@ -131,7 +128,18 @@ def _usage(events, thread, root_id, seen_ids):
                  e["payload"].get("type") in ("task_started", "task_complete", "turn_aborted")]
     if not lifecycle or lifecycle[-1] != "task_complete":
         raise ValueError("Thread did not record a completed final task")
-    return totals, len(own_responses), standard_price
+    response_usage = []
+    for rid, response in own_responses.items():
+        usage = response["usage"]
+        response_usage.append({
+            "response_id": rid,
+            "turn_id": response["turn_id"],
+            "input_tokens": usage["input_tokens"],
+            "cached_input_tokens": usage["cached_input_tokens"],
+            "cache_write_input_tokens": usage.get("cache_write_input_tokens"),
+            "output_tokens": usage["output_tokens"],
+        })
+    return totals, response_usage
 
 
 def _spawns(events, thread_id, own_turns, child_roles):
@@ -157,17 +165,39 @@ def _spawns(events, thread_id, own_turns, child_roles):
     return list(requests.values())
 
 
-def _price(tokens, rates):
-    values = {k: Decimal(str(rates[k])) for k in TOKEN_FIELDS}
-    if any(not v.is_finite() or v < 0 for v in values.values()):
+def _price_responses(responses, rates, long_context):
+    """Apply the tariff to each physical response at its own context length."""
+    short_rates = {k: Decimal(str(rates[k])) for k in TOKEN_FIELDS}
+    if any(not v.is_finite() or v < 0 for v in short_rates.values()):
         raise ValueError("Invalid price on rate card")
-    return sum(tokens[k] * values[k] for k in TOKEN_FIELDS) / Decimal(1_000_000)
+    limit = long_context["above_input_tokens"] if long_context else 272_000
+    amount = Decimal(0)
+    no_cache = Decimal(0)
+    writes_known_zero = True
+    for response in responses:
+        rate = short_rates
+        if response["input_tokens"] > limit:
+            if not long_context:
+                raise ValueError("Rate card does not cover long-context requests")
+            rate = {k: value * Decimal(str(long_context[k + "_multiplier"])) for k, value in short_rates.items()}
+            if any(not v.is_finite() or v < 0 for v in rate.values()):
+                raise ValueError("Invalid long-context price on rate card")
+        input_count = response["input_tokens"]
+        cached = response["cached_input_tokens"]
+        output_cost = response["output_tokens"] * rate["output"]
+        amount += (input_count - cached) * rate["uncached_input"] + cached * rate["cached_input"] + output_cost
+        no_cache += input_count * rate["uncached_input"] + output_cost
+        writes_known_zero = writes_known_zero and response["cache_write_input_tokens"] == 0
+    return (amount / 1_000_000 if writes_known_zero else None), no_cache / 1_000_000
 
 
 def collect(directory, database, result, prices):
     """Collect once into a fresh result. A partial team never becomes a priced attempt."""
     result.update(root_id=None, delegated=None, threads=[], spawn_requests=[], tokens=None,
-                  cost_usd=None, accounting_error=None, price_basis=prices.get("basis"), rates=prices.get("rates"))
+                  peak_input_tokens=None, cache_hit=None, cache_write_input_tokens=None,
+                  cost_usd=None, cost_no_cache_usd=None,
+                  accounting_error=None, price_basis=prices.get("basis"), rates=prices.get("rates"),
+                  long_context=prices.get("long_context"))
     try:
         trace = _jsonl(directory / "trace.jsonl")
         roots = [e["thread_id"] for e in trace if e["type"] == "thread.started"]
@@ -212,12 +242,18 @@ def collect(directory, database, result, prices):
             thread.update(_turn_configuration(events, own_turns, thread["database_configuration"]))
             children = {row["role"] for row in rows if row["parent_thread_id"] == thread["thread_id"]}
             result["spawn_requests"].extend(_spawns(events, thread["thread_id"], own_turns, children))
-            usage, count, standard_price = _usage(events, thread, root, seen)
+            usage, responses = _usage(events, thread, root, seen)
             tokens = dict(uncached_input=usage["input_tokens"] - usage["cached_input_tokens"],
                           cached_input=usage["cached_input_tokens"], output=usage["output_tokens"])
-            thread.update(tokens=tokens, responses=count)
+            writes = [r["cache_write_input_tokens"] for r in responses]
+            thread.update(tokens=tokens, responses=len(responses), response_usage=responses,
+                          cache_hit=tokens["cached_input"] > 0,
+                          cache_write_input_tokens=None if None in writes else sum(writes),
+                          peak_input_tokens=max(r["input_tokens"] for r in responses))
+            if thread["cache_hit"]:
+                result["cache_hit"] = True
             all_usage[thread["thread_id"]] = usage
-            priceable = priceable and standard_price and thread["provider"] == "openai" and set(tiers) == {"default"}
+            priceable = priceable and thread["provider"] == "openai" and set(tiers) == {"default"}
         if any(set(e.get("item", {}).get("receiver_thread_ids", [])) - known for e in trace):
             raise ValueError("A child seen by the CLI is missing from the team")
         if any(not request["verified"] for request in result["spawn_requests"]):
@@ -230,14 +266,25 @@ def collect(directory, database, result, prices):
                 raise ValueError("Root usage disagrees with CLI trace")
         result["delegated"] = len(rows) > 1
         result["tokens"] = {key: sum(t["tokens"][key] for t in result["threads"]) for key in TOKEN_FIELDS}
+        result["peak_input_tokens"] = max(t["peak_input_tokens"] for t in result["threads"])
+        result["cache_hit"] = result["tokens"]["cached_input"] > 0
+        writes = [t["cache_write_input_tokens"] for t in result["threads"]]
+        result["cache_write_input_tokens"] = None if None in writes else sum(writes)
         if not priceable or not prices.get("basis"):
-            raise ValueError("Tariff requires an observed default OpenAI tier, short context, zero cache writes and a price basis")
-        cost = Decimal(0)
+            raise ValueError("Tariff requires an observed default OpenAI tier and a price basis")
+        costs = []
+        no_cache = Decimal(0)
         for thread in result["threads"]:
-            amount = _price(thread["tokens"], prices["rates"][thread["model"]])
-            thread["cost_usd"] = format(amount, "f")
-            cost += amount
-        result["cost_usd"] = format(cost, "f")
+            amount, full = _price_responses(thread["response_usage"], prices["rates"][thread["model"]],
+                                            prices.get("long_context"))
+            thread["cost_usd"] = format(amount, "f") if amount is not None else None
+            thread["cost_no_cache_usd"] = format(full, "f")
+            costs.append(amount)
+            no_cache += full
+        result["cost_no_cache_usd"] = format(no_cache, "f")
+        if None in costs:
+            raise ValueError("Cache-write count or retention period is unknown")
+        result["cost_usd"] = format(sum(costs), "f")
     except (OSError, sqlite3.Error, KeyError, ValueError, TypeError, InvalidOperation) as exc:
         result["accounting_error"] = str(exc)
 
