@@ -1,0 +1,1 @@
+export type EnabledValues<C extends { [K in keyof C]: { enabled: boolean; value: unknown } }> = { [K in keyof C]: C[K]["value"] };
