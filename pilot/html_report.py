@@ -148,6 +148,9 @@ def artifact_evidence(row):
     if files:
         output += '<h4>Captured files</h4>' + table(["File", "SHA-256"], [
             [f["path"], f.get("sha256")] for f in files])
+    if "submitted_source" in row:
+        label = "Submitted source (first 32 KiB)" if row.get("excerpt") else "Submitted source"
+        output += f'<details class="drill"><summary>{label}</summary>' + code_block(row["submitted_source"]) + '</details>'
     if grade:
         output += f'<p>{text(grade.get("reason") or "")}</p>' + grades(row)
         details = {k: v for k, v in grade.items() if k not in ("reason", "checks", "verdict")}

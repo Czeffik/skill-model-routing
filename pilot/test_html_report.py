@@ -183,6 +183,7 @@ class HtmlReportTest(unittest.TestCase):
         row = dict(self.plan("calibration")["attempts"][0], profile="test-driven-development", answer="",
                    message="Deliver solution.py", task="pass", route="unknown",
                    capture={"files": [{"path": "solution.py", "sha256": "fixture-digest"}]},
+                   submitted_source='print("<script>fixture()</script>")',
                    grade={"verdict": "pass", "checks": [{"id": "public_behavior", "status": "pass"}]},
                    tdd={"status": "unknown"})
         html = html_report.session(row, False)
@@ -190,6 +191,7 @@ class HtmlReportTest(unittest.TestCase):
                       "Observed red-to-green cycle</h4><p>unknown"):
             self.assertIn(value, html)
         self.assertIn('data-task="pass"', html)
+        self.assertIn("&lt;script&gt;fixture()&lt;/script&gt;", html)
         exposed = dict(row, task="unverified", exposure={"evidence": "trace line 4: read <acceptance.py>"})
         html = html_report.session(exposed, False)
         self.assertIn("Task invalidated by grader exposure", html)
