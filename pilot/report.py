@@ -316,7 +316,7 @@ def read_batch(batch):
                     if hashlib.sha256(data).hexdigest() == artifact['sha256']:
                         row['submitted_source'] = data[:32768].decode('utf-8', errors='replace')
                         row['excerpt'] = len(data) > 32768
-            row['answer'] = answer.read_text(encoding='utf-8') if answer.is_file() else None
+            row['answer'] = answer.read_text(encoding='utf-8', errors='replace') if answer.is_file() and not answer.is_symlink() else None
         stages.append((plan, rows))
     if not stages:
         preview_file = batch / 'preparation/plan.json'

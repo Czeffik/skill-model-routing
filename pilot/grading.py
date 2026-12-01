@@ -49,9 +49,11 @@ def _regular(root, rel):
         current = current / part
         if current.is_symlink():
             raise ValueError(f'Symbolic link in submitted path: {rel}')
-    mode = current.stat().st_mode
-    if not stat.S_ISREG(mode) or current.stat().st_nlink != 1 or current.stat().st_size > MAX_FILE:
-        raise ValueError(f'Expected a regular file of at most {MAX_FILE} bytes: {rel}')
+    info = current.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f'Expected a regular, unlinked file: {rel}')
+    if info.st_size > MAX_FILE:
+        raise OSError(f'File exceeds the capture limit of {MAX_FILE} bytes: {rel}')
     return current
 
 
@@ -78,30 +80,42 @@ def capture(directory, workspace, row, expected_skills, completion):
         record['final_skills'] = skill_hashes(workspace)
         if record['final_skills'] != expected_skills:
             record.update(state='invalid', reason='Installed skill or mapping files changed')
-        artifact = row['artifact']
-        # The CLI captures the final message outside the writable participant project.
-        sources = [(directory if row['group'] == 'control' else workspace, artifact)]
-        if row['profile'] == 'test-driven-development' and row['group'] != 'control':
-            tests = workspace / 'tests'
-            if tests.is_symlink():
-                raise ValueError('Symbolic link in participant tests')
-            paths = [*tests.rglob('*.py'), *workspace.glob('test*.py')]
-            if len(paths) > MAX_TESTS:
-                raise ValueError('Too many participant test files')
-            sources.extend((workspace, str(p.relative_to(workspace))) for p in sorted(paths))
-        for root, rel in sources:
-            try:
-                file = _regular(root, rel)
-            except FileNotFoundError:
-                continue
-            saved = dest / rel
-            saved.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(file, saved)
-            record['files'].append(dict(path=rel, sha256=sha(saved), bytes=saved.stat().st_size))
+    except (ValueError, OSError) as exc:
+        record.update(state='unknown', reason=str(exc))
+
+    def copy_artifact(root, rel):
+        source = _regular(root, rel)
+        saved = dest / rel
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, saved)
+        record['files'].append(dict(path=rel, sha256=sha(saved), bytes=saved.stat().st_size))
+
+    # Capture the deliverable even if a separate skill or test artifact is unavailable.
+    try:
+        copy_artifact(directory if row['group'] == 'control' else workspace, row['artifact'])
+    except FileNotFoundError:
+        pass
     except ValueError as exc:
         record.update(state='invalid', reason=str(exc))
     except OSError as exc:
         record.update(state='unknown', reason=str(exc))
+    if row['profile'] == 'test-driven-development' and row['group'] != 'control':
+        warnings = []
+        tests = workspace / 'tests'
+        paths = list(workspace.glob('test*.py'))
+        if tests.is_symlink():
+            warnings.append('Skipped linked participant tests directory')
+        else:
+            paths.extend(tests.rglob('*.py'))
+        if len(paths) > MAX_TESTS:
+            warnings.append(f'Participant test capture limited to {MAX_TESTS} files')
+        for path in sorted(paths)[:MAX_TESTS]:
+            try:
+                copy_artifact(workspace, str(path.relative_to(workspace)))
+            except (ValueError, OSError) as exc:
+                warnings.append(str(exc))
+        if warnings:
+            record['test_capture_warnings'] = warnings
     save(directory / 'capture.json', record)
     return record
 

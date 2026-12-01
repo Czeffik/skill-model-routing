@@ -197,6 +197,22 @@ class BatchTest(unittest.TestCase):
             self.assertEqual(grade['verdict'], expected)
         self.assertEqual(grading.load_grade(self.batch, row, {})[1]['verdict'], 'unverified')
 
+    def test_optional_test_capture_does_not_change_the_functional_result(self):
+        directory = self.batch
+        workspace = directory / 'workspace'
+        tests = workspace / 'tests'
+        tests.mkdir(parents=True)
+        (tests / 'test_link.py').symlink_to(run.HERE / 'run.py')
+        case = self.cases['PY-C1']
+        source = next(c for c in case['controls'] if c['kind'] == 'reference')
+        shutil.copyfile(run.profile_dir(PYTHON) / source['path'], workspace / 'solution.py')
+        row = dict(id='cal-01', case=case['id'], profile=PYTHON, batch_id='fixture', group=PYTHON,
+                   artifact=case['artifact'], checks=case['checks'])
+        cap = run.capture(directory, workspace, row, {}, 'completed')
+        self.assertEqual([f['path'] for f in cap['files']], ['solution.py'])
+        self.assertTrue(cap['test_capture_warnings'])
+        self.assertEqual(grading.grade_saved(directory, row, case, {})['verdict'], 'pass')
+
     def test_full_control_answer(self):
         tests = [('count-chairs', '48', True), ('count-chairs', '48 chairs', False),
                  ('count-chairs', '48.0', False), ('sort-names', '["Ada","Mira","Theo"]', True),
