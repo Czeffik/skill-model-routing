@@ -6,6 +6,7 @@ import platform
 import shutil
 import stat
 import sys
+import sysconfig
 from pathlib import Path
 
 PROFILE = Path(__file__).resolve().parent / "test-driven-development"
@@ -19,11 +20,17 @@ def toolchain():
         "executable": str(executable),
         "sha256": hashlib.sha256(executable.read_bytes()).hexdigest(),
     }
-    # Framework builds use a launcher plus a versioned runtime library.
-    for component in ("Resources/Python.app/Contents/MacOS/Python", "Python"):
-        path = Path(sys.base_prefix) / component
-        if sys.platform == "darwin" and path.is_file():
-            fingerprint[component] = hashlib.sha256(path.read_bytes()).hexdigest()
+    # A launcher can stay byte-identical across two different interpreter libraries.
+    framework = sysconfig.get_config_var("PYTHONFRAMEWORK")
+    if framework:
+        components = [Path(sys.base_prefix) / "Resources/Python.app/Contents/MacOS/Python",
+                      Path(sys.base_prefix) / framework]
+    else:
+        library = sysconfig.get_config_var("LDLIBRARY")
+        libdir = sysconfig.get_config_var("LIBDIR")
+        components = [Path(libdir) / library] if libdir and library else []
+    fingerprint["runtime_files"] = {str(path.resolve()): hashlib.sha256(path.read_bytes()).hexdigest()
+                                    for path in components if path.is_file()}
     return fingerprint
 
 
