@@ -379,6 +379,11 @@ def verifier_section(checks):
                         ("Artifact", r.get("artifact")), ("SHA-256", r.get("sha256"))])
         if r.get("diagnostic"):
             detail += code_block(r["diagnostic"])
+        grade = r.get("grade", {})
+        failed = [check for check in grade.get("checks", []) if check["status"] == "fail"]
+        if failed:
+            detail += "<h4>Rejected checks</h4>" + table(["Observed check ID", "Diagnostic source"], [
+                (check["id"], check.get("source") or grade.get("grader")) for check in failed])
         matched = "Matched" if r["matched"] else "Mismatch"
         rows.append(f'<details class="drill self-check" data-kind="{text(r["kind"])}">'
                     f'<summary>{text(r["case"])} · {text(r["name"])} <small>{matched}</small></summary>{detail}</details>')

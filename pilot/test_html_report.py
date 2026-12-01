@@ -168,13 +168,15 @@ class HtmlReportTest(unittest.TestCase):
             run.save(prep / "plan.json", plan)
             record = {"case": "PY-C1", "kind": "mutant", "name": "Boundary mutant", "expected": "fail",
                       "actual": "fail", "matched": True, "check": "boundary",
-                      "diagnostic": "<script>fixture()</script>"}
+                      "diagnostic": "<script>fixture()</script>",
+                      "grade": {"checks": [{"id": "boundary", "status": "fail", "source": "acceptance-assertion"}]}}
             run.save(prep / "self-checks.json", {"profile": profile, "signatures": {}, "results": [record]})
             html = report.write_html(batch).read_text()
             self.assertEqual(html, report.write_html(batch).read_text())
             self.assertIn("Zero model attempts", html)
             self.assertIn("def answer(): ...", html)
             self.assertIn("1 of 1 controls matched", html)
+            self.assertIn("<td>boundary</td><td>acceptance-assertion</td>", html)
             self.assertIn("&lt;script&gt;fixture()&lt;/script&gt;", html)
             self.assertNotIn("<script>fixture()", html)
             self.assertEqual({s["data-task"] for s in SessionIndex(html).sessions.values()}, {"planned"})

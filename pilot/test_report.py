@@ -13,6 +13,13 @@ def attempt(attempt_id, **changes):
 
 
 class ReportTest(unittest.TestCase):
+    def test_routed_neutral_controls_expect_a_router_check_and_no_target(self):
+        controls = [attempt(str(i), profile="test-driven-development", expected_skill=None,
+                            group="control", arm=arm) for i, arm in enumerate(("A", "C-absent", "C-present"))]
+        result = summary(controls)
+        self.assertIn("| none | ordinary | planned | planned |", result)
+        self.assertEqual(result.count("| none | router first, then stay without a target | planned | planned |"), 2)
+
     def test_preview_identifies_requested_execution_and_no_measurements(self):
         rows = [
             attempt("1"),
