@@ -1,20 +1,25 @@
-# Redis workload
+# Coding workloads
 
-The [manifest](redis-core.json) pins the Redis MIT license, the complete `redis-core` skill and its evaluation cases. Copy only the skill directory into the agent's skill catalog. The evaluator supplies each upstream prompt verbatim and keeps the expectations outside the session. These are text advice tasks. They require no database or input files. [Upstream source at the pinned revision](https://github.com/redis/agent-skills/tree/74708dab4b3f81a9845803c3f642a4f7d443af69)
+Each profile combines an unmodified MIT-licensed skill with six project-authored requests, writable starters and a private deterministic grader. The manifest records the upstream repository, exact commit, source path, license and per-file hashes. Loading the profile verifies the complete vendored file set offline. Install only the selected skill directory in the participant's catalog, adding the shared router in the two routed arms.
 
-| Split | ID | Upstream case | What it exercises |
-|---|---:|---|---|
-| Calibration | 1 | object-profile-cache | Select a structure for independent field updates and name its key |
-| Calibration | 2 | unique-membership | Select a structure for unique members and show how to count them |
-| Held-out | 3 | leaderboard-ranking | Select a structure for ranks and name its key |
-| Held-out | 4 | key-naming-cleanup | Replace five keys and explain the naming convention |
+| Profile | Upstream revision | Delivered artifact | Case manifest |
+|---|---|---|---|
+| TypeScript advanced types | `wshobson/agents@c96b5f6552dba32e4492307493ee613581430715` | Named export in `src/solution.ts` | [Cases](typescript-advanced-types/cases.json) · [Provenance](typescript-advanced-types/manifest.json) |
+| Test-driven development | `obra/superpowers@22f0b463e7a5e579904dd6211a520321035526f7` | Public function in `solution.py` | [Cases](test-driven-development/cases.json) · [Provenance](test-driven-development/manifest.json) |
 
-This split follows upstream case order and keeps whole prompts together. Every case tests key naming. Cases 1–3 also test structure selection. The skill itself contains several of the expected examples. Two held-out prompts can expose activation failures, handoff overhead and run-to-run variation for these requests. Additional repetitions sample the same two prompts. A broader reliability claim needs new independent cases.
+| Split | TypeScript requests | Python requests |
+|---|---|---|
+| Calibration | TS-C1 event-to-payload map · TS-C2 public fields · TS-C3 last tuple member | PY-C1 merge windows · PY-C2 latest status · PY-C3 pack batches |
+| Held-out | TS-H1 failure codes · TS-H2 enabled configuration values · TS-H3 context-free arguments | PY-H1 cursor pagination · PY-H2 dictionary overrides · PY-H3 expand label counts |
 
-### Prompt and rubric alignment
+Each case manifest entry gives the exact user message, split, public starter, destination and required checks. Keep the full user request as the grading unit. The participant gets the starter and selected skills. TypeScript projects also include the locked compiler and public strict configuration, with `npm run check` available offline. Python projects include a writable `tests/` directory. Grade only behavior within the stated input domain.
 
-The profile-cache prompt asks how to store a flat object whose fields change independently. Its expected output calls for a Hash, an explanation of field updates and a key example. Criterion 3 covers the user's proposed serialized JSON string. Criterion 5 concerns Redis JSON as an alternative for nested data. It leaves room for two readings: requiring every answer to mention the nested-data case, or checking its justification only when an answer proposes Redis JSON. To measure how well the answer addresses the user's request, the latter reading allows omission and requires a nested or hierarchical use case when recommending that alternative. Record the chosen reading in the versioned grading protocol before a future comparison. [Original prompt, expected output and criteria](../../upstream/redis-agent-skills/evals/redis-core/core/evals.json)
+## Verify the graders
 
-The leaderboard prompt asks for score updates, the top ten and a player's rank. Its operations criterion accepts an example from any one of these categories. A five-criterion pass can therefore leave some requested operations unexplained. The likes and key-cleanup cases directly cover their requested operations and replacements. [Held-out cases](../../upstream/redis-agent-skills/evals/redis-core/core/evals.json)
+Each case directory holds its acceptance suite, starter, two passing controls using different implementations and named mutants. The TypeScript suite checks exact inferred types, assignments and expected compiler diagnostics. The Python suite checks public behavior and test inventory. The grader runs the captured module in a fresh directory. Fixture verdicts and costs stay outside participant measurements.
 
-The upstream matrix uses two repetitions, three Anthropic models and a Claude judge. Its published with-skill scores range from 98% to 100%. The unit there is a graded expectation. For this pilot, acceptance requires meeting every expectation for one answer. A local Codex recommendation requires calibration in Codex. [Upstream matrix](https://github.com/redis/agent-skills/blob/74708dab4b3f81a9845803c3f642a4f7d443af69/evals/redis-core/core/model-matrix.json) · [Published benchmark](https://github.com/redis/agent-skills/blob/74708dab4b3f81a9845803c3f642a4f7d443af69/evals/redis-core/core/baselines/aggregate-benchmark.md)
+`verify-evals` captures the starter and controls through the submission path, verifies both positives, confirms that every mutant fails its designated assertion, and exercises an unavailable verifier. A generic compilation or setup failure cannot establish that a mutant was detected. Inspect the case, artifact digest, expected and actual verdict, and rejection diagnostic under **Grader self-checks** in each batch report. [Reproduction commands](../../README.md#prepare-both-coding-pilots-offline)
+
+## Inspect an attempt
+
+The stage plan contains the sent message and artifact contract. The attempt directory contains `submission/`, `capture.json` and `grade.json` alongside the final message, client evidence, trace, available rollouts and routing review. A passing coding solution may have an empty final message. Neutral controls are graded on their entire final message. For Python, distinguish an accepted function from a trace-backed red-to-green cycle. Report unknown process history when the assertion or ordering cannot be established. [Grading and observation rules](../../PROTOCOL.md)
