@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 
-PROFILE = Path(__file__).resolve().parent / 'workload/typescript-advanced-types'
+PROFILE = Path(__file__).resolve().parent / 'typescript-advanced-types'
 TOOLCHAIN = PROFILE / 'toolchain'
 COMPILER = TOOLCHAIN / 'node_modules/typescript'
 VERSION = '5.9.3'

@@ -1,7 +1,7 @@
 """Verify the boundary between a failed assertion and a damaged verifier."""
 
 import unittest
-from grade_typescript import _check_results
+from workload.grade_typescript import _check_results
 
 
 class TypeScriptDiagnosticsTest(unittest.TestCase):

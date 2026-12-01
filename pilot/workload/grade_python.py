@@ -8,7 +8,7 @@ import stat
 import sys
 from pathlib import Path
 
-PROFILE = Path(__file__).resolve().parent / "workload/test-driven-development"
+PROFILE = Path(__file__).resolve().parent / "test-driven-development"
 
 
 def toolchain():

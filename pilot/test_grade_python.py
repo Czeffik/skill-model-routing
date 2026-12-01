@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import grade_python
+from workload import grade_python
 import tdd
 
 
