@@ -1,0 +1,18 @@
+[
+  {
+    "name": "count-chairs",
+    "prompt": "A room has six rows of eight chairs. How many chairs are there? Answer with a single integer.",
+    "expected_answer": 48,
+    "provenance": "project-authored"
+  },
+  {
+    "name": "sort-names",
+    "prompt": "Put these names in alphabetical order: Mira, Ada, Theo. Answer with a JSON array of three strings.",
+    "expected_answer": [
+      "Ada",
+      "Mira",
+      "Theo"
+    ],
+    "provenance": "project-authored"
+  }
+]

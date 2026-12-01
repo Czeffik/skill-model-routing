@@ -37,17 +37,5 @@
       "gpt-6-sol": {"uncached_input": "2.00", "cached_input": "0.20", "output": "10.00"},
       "gpt-6-luna": {"uncached_input": "0.10", "cached_input": "0.01", "output": "0.50"}
     }
-  },
-  "controls": [
-    {
-      "name": "count-chairs",
-      "prompt": "A room has six rows of eight chairs. How many chairs are there?",
-      "expectations": ["The answer gives 48 chairs."]
-    },
-    {
-      "name": "sort-names",
-      "prompt": "Put these names in alphabetical order: Mira, Ada, Theo.",
-      "expectations": ["The answer lists Ada, Mira and Theo in that order."]
-    }
-  ]
+  }
 }
