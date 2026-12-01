@@ -2,6 +2,16 @@
 
 These sources cover a second decision after choosing a skill. Who does the work, when can another model take over, and what does the complete job cost? The figures below belong to the cited workloads.
 
+<a id="oh-my-openagent"></a>
+## Oh My OpenAgent picks a worker by task category
+
+The coordinator calls `task` with a category and a list of skills. In the OpenCode edition, `quick` assigns a small, single-file edit to GPT-6 Luna Fast at low effort. `ultrabrain` assigns a hard reasoning problem to GPT-6.2 Astra at maximum effort. The worker receives the named skills in its prompt. The project publishes these defaults. Their cost per accepted task is unknown. GitHub displayed about 71,300 stars on 1 December 2026. [Repository](https://github.com/code-yeongyu/oh-my-openagent) · [Delegation guide](https://github.com/code-yeongyu/oh-my-openagent/blob/ef823def6b4420a50280d28f2ef55a4f3cda0d2c/docs/guide/orchestration.md#categories--skills) · [Category definitions](https://github.com/code-yeongyu/oh-my-openagent/blob/ef823def6b4420a50280d28f2ef55a4f3cda0d2c/packages/omo-opencode/src/tools/delegate-task/openai-categories.ts)
+
+<a id="claude-code-router"></a>
+## Claude Code Router gives the parent a model menu
+
+An operator describes the available models. The project's example assigns code search, summaries and small edits to a fast, low-cost model. The gateway adds those descriptions to Claude Code's delegation tool. The parent puts its choice in a tag at the start of the worker prompt. The gateway reads the tag, removes it and routes the request. Request logs expose the resolved model. The cited guide gives no comparison of graded outcomes or spend. GitHub displayed about 38,400 stars on 1 December 2026. [Repository](https://github.com/musistudio/claude-code-router) · [Routing guide](https://github.com/musistudio/claude-code-router/blob/6b6ca0cbc47398fb95d55cf01cc5734d45da1130/docs/src/content/docs/en/configuration/routing.md) · [Gateway implementation](https://github.com/musistudio/claude-code-router/blob/6b6ca0cbc47398fb95d55cf01cc5734d45da1130/packages/core/src/gateway/claude-code-router-plugin.ts)
+
 <a id="swe-router-skill"></a>
 ## A skill that recommends the cheapest model above a quality floor
 

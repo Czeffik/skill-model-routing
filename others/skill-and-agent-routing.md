@@ -91,11 +91,19 @@ Austegard’s `down-skilling` skill distils instructions and examples for a chea
 
 <a id="pilot-upstreams"></a>
 
-## Both pilot upstreams already express model choices elsewhere
+## Superpowers picks a model for each worker
+
+GitHub showed over 330,000 stars for Superpowers on 1 December 2026. Its `subagent-driven-development` skill already contains a section on model selection. [Superpowers repository](https://github.com/obra/superpowers)
 
 In the exact Superpowers revision used for the Python pilot, the separate `subagent-driven-development` skill tells a coordinator to select a model explicitly for each worker. Mechanical single-file fixes can use the cheapest tier, prose-specified implementation has a mid-tier floor, and architecture gets the most capable model. Its review loop can escalate a worker after repeated fixes. These are instructions for routing tasks inside a development workflow. The pinned `test-driven-development` skill used in the pilot is a different file. [Upstream routing skill at the pilot revision](https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/SKILL.md#model-selection)
 
 At the TypeScript pilot’s upstream revision, the same JavaScript/TypeScript plugin includes a specialist agent, `typescript-pro`, whose frontmatter specifies `model: opus`. The declaration belongs to the agent. Its presence does not establish a minimum model for the separate `typescript-advanced-types` skill. Neither source supplies a matched acceptance-and-cost study for the two pinned pilot skills. [Upstream agent definition](https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/javascript-typescript/agents/typescript-pro.md) · [Pilot workload manifests](../pilot/workload/README.md)
+
+<a id="anthropic-routing"></a>
+
+## Anthropic’s *Building effective agents* describes routing by difficulty
+
+In the routing section, Anthropic gives a simple example. A classifier sends common questions to Haiku and harder questions to Sonnet. The signal can come from an LLM or a conventional classifier. The article describes an architecture and gives no measured cost or accuracy for that example. Superpowers puts a similar choice in a skill. [Anthropic engineering article, originally published 19 December 2024](https://www.anthropic.com/research/building-effective-agents)
 
 <a id="agent-role-models"></a>
 

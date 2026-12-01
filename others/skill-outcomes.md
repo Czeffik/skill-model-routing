@@ -59,9 +59,24 @@ The February v1 release separately reported **27.7%** for Haiku 4.5 with skills,
 
 <a id="tessl"></a>
 
-## Tessl · lower cost at a small but observable adherence gap
+## Tessl ran 880 evaluations on 11 Node.js skills
 
-Tessl evaluated 11 Node.js development skills using up to five scenarios generated from each skill and scored against criteria. With skills, Sonnet 4.6 averaged **93.3% adherence, $0.31 per run and 125.1 s**. Opus 4.7 averaged **94.5%, $1.00 and 158.9 s**. From the rounded means, Sonnet cost 69% less for a 1.2 percentage-point lower score. Haiku 4.5 with skills scored 84.3% at $0.12, above Opus without skills at 80.5%. On Opus itself, enabling skills raised reported cost from $0.61 to $1.00. The article reports 880 evaluations and says nine models, while its headline table lists eight configurations. Costs are platform-reported per run and absent for Codex and Cursor. Its graded adherence percentages do not give a whole-task pass count. [April experiment and cost table](https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47) · [Source skill collection](https://github.com/mcollina/skills)
+**Sonnet 4.6 scored 93.3% for $0.31 per run. Opus 4.7 scored 94.5% for $1.00.** Both had access to the same skills. Sonnet averaged 125.1 seconds per run, Opus 158.9. Baptiste Fernandez and Simon Maple published the results on 21 April 2026. [Anthropic, OpenAI, or Cursor model for your agent skills? 7 learnings from running 880 evals (including Opus 4.7)](https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47)
+
+Tessl generated up to five tasks from each of Matteo Collina’s 11 Node.js skills. The agent tackled each task twice per model, once with access to the skill and once without. The score measures how well the result followed criteria drawn from the skill. The authors did not publish counts of tasks that passed every criterion. [Evaluation method](https://tessl.io/blog/a-proposed-framework-for-evaluating-skills-research-eng-blog) · [Source skill collection](https://github.com/mcollina/skills)
+
+| Model | Score without skill | Score with skill | Mean cost per run with skill |
+|---|---:|---:|---:|
+| Claude Opus 4.7 | 80.5% | 94.5% | $1.00 |
+| Claude Opus 4.6 | 77.1% | 93.8% | $0.53 |
+| Claude Sonnet 4.6 | 75.6% | 93.3% | $0.31 |
+| Claude Haiku 4.5 | 61.2% | 84.3% | $0.12 |
+| GPT-5.4 | 75.9% | 92.7% | Unreported |
+| GPT-5.3-Codex | 75.8% | 91.9% | Unreported |
+| GPT-5-Codex | 73.8% | 85.1% | Unreported |
+| Cursor Composer 2 | 73.6% | 90.5% | Unreported |
+
+Haiku gained the most from adding a skill, up 23.1 percentage points. Opus 4.7’s own cost rose from $0.61 to $1.00 when given the skill. The platform reported no costs for OpenAI or Cursor. The article’s introduction mentions nine models. Its results table names the eight shown here. [Tessl’s results and cost breakdown](https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47)
 
 The earlier three-skill study gives finer-grained results. On the commit-message scenario of `nodejs-core`, adding the skill changed Haiku from 90% to 86%, Opus from 97% to 90%, and left Sonnet at 100%. On `fastify-best-practices`, all three improved, with Haiku rising from 34% to 89%. The associated `review-model-performance` workflow generates scenarios and evaluates variants. Its output can guide a recommendation before runtime. [March experiment and workflow](https://tessl.io/blog/your-skill-works-on-opus-does-it-make-haiku-worse-benchmarking-ai-skills-across-claude-models) · [Variant comparison documentation](https://docs.tessl.io/improving-your-skills/comparing-with-test-variants)
 
@@ -77,7 +92,7 @@ The earlier three-skill study gives finer-grained results. On the commit-message
 
 ## Skill Transfer · a strong model’s skill can lower a weaker model’s pass rate
 
-Lan and colleagues compared the same initial skills in tool-using agents, then used separate training and validation cases to adapt the skills for each weaker model. On the **70-case OfficeQA test split**, GPT-5.4 moved from **52.9% without skills to 57.1% with the original skills**. GPT-4.1-mini went from **17.1% to 8.6%** with those same skills. An adapted version recovered 18.6% on the smaller model. Across eight weak-model/benchmark configurations, six scored worse with the original skill than without it. [Version 1, Sections 4.1–4.2 and Table 3](https://arxiv.org/html/2611.18624v1)
+Lan and colleagues compared the same initial skills in tool-using agents, then used separate training and validation cases to adapt the skills for each weaker model. On the **70-case OfficeQA test split**, GPT-5.4 moved from **52.9% without skills to 57.1% with the original skills**. GPT-4.1-mini went from **17.1% to 8.6%** with those same skills. An adapted version recovered 18.6% on the smaller model. Across eight weak-model/benchmark configurations, six scored worse with the original skill than without it. [Version 1, Sections 4.1–4.2 and Table 3](https://arxiv.org/html/2611.18624v1) · [Table 3 in the PDF, page 8](https://arxiv.org/pdf/2611.18624v1#page=8)
 
 On the **150-case DABench test split**, GPT-5.4-mini with its adapted skill and GPT-5.4 with the original skill both reached **86.0%**. The mini model scored 81.3% with the original skill. This matches an aggregate pass rate after a skill revision. The paper does not establish equal case-by-case outcomes or a dollar saving after training and adaptation. The project’s fixed-upstream experiment can test the original-skill comparison as written. [Study and tables](https://arxiv.org/html/2611.18624v1) · [Adaptation and evaluation code](https://github.com/Yifan-Lan/Skill-Transfer)
 
@@ -116,6 +131,8 @@ Xu and colleagues tested open models on classification and Python programming, i
 <a id="retrieval"></a>
 
 ## Which skill the agent sees also changes the measured benefit
+
+- **Vercel tested how agents find Next.js 16 documentation.** On the same suite, 53% of tasks passed without docs, 53% with an available skill, 79% with instructions to invoke it, and 100% with an 8 KB docs index in `AGENTS.md`. With the skill available by default, the agent skipped it in 56% of cases. This experiment varied how documentation reached the agent. [Vercel’s experiment and pass rates](https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals)
 
 Liu and colleagues moved from supplying a hand-curated skill to retrieving candidates from a pool of about 34,000 real skills. Under the hardest retrieval conditions, pass rates approached the no-skill baseline. With retrieval and query-specific refinement, Claude Opus 4.6 rose from 57.7% to 65.5% on Terminal-Bench 2.0. The intervention changes available guidance with the executing model held fixed. This distinguishes the cost of finding an appropriate skill from the cost of deciding which model should execute it. [Study](https://arxiv.org/html/2604.04323v1) · [Retrieval and refinement code](https://github.com/UCSB-NLP-Chang/Skill-Usage)
 
