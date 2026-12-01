@@ -1,0 +1,75 @@
+# Deployed routers and coding-agent experiments
+
+These sources cover a second decision after choosing a skill. Who does the work, when can another model take over, and what does the complete job cost? The figures below belong to the cited workloads.
+
+<a id="swe-router-skill"></a>
+## A skill that recommends the cheapest model above a quality floor
+
+The `/swe-router` skill reads the change and repository, assigns a complexity bucket and sets a quality floor. It looks up models in a benchmark and recommends one the developer can select. It can also advise staying put. The switch is manual. This is a close precedent for publishing a recommendation grounded in evaluations. The key used for lookup is a class of changes. [Skill and source repository](https://github.com/aarora79/agentic-coding-harness-benchmarks/tree/5749cfa9bbea0e38b8e12fc668e96cd456fd5252) · [Evaluation and joined per-task results](https://github.com/aarora79/agentic-coding-harness-benchmarks/blob/5749cfa9bbea0e38b8e12fc668e96cd456fd5252/docs/swe-router-evaluation.md)
+
+The evaluation joins recommendations to existing runs on the same 21 tasks. The selected runs total $137.16 and average 78.99 on the judge's 100-point scale. Always using Opus 5 totals $251.04 and scores 82.83. Four requests had no model above the floor. Across three classifications with the same prompt, all three agreed on the floor on only 14/21 tasks. This is an in-sample cost–quality tradeoff. An independently held-out run including recommendation overhead would answer a different question. [Evaluation, table and caveats](https://github.com/aarora79/agentic-coding-harness-benchmarks/blob/5749cfa9bbea0e38b8e12fc668e96cd456fd5252/docs/swe-router-evaluation.md)
+
+<a id="delegation-cost"></a>
+## Claude Model Router measures the cost of the handoff
+
+Manuele-T compared blocked delegation, spontaneous delegation, a routing skill and an Opus parent with Haiku workers. The study priced tokens from session transcripts at API list rates. On one small feature, Opus alone averaged $0.67 and forced use of a Haiku helper averaged $0.46. On a small bug fix in the same project, the ordering reversed, $0.22 and $0.24 respectively. The skill-routed arm cost $0.40 on that fix. All setups passed the hidden tests and the full suite on both tasks, with two runs per setup. The wording “forced Haiku” in these tables includes the Opus parent. [v1 methods and trace verification](https://github.com/Manuele-T/claude-model-router/blob/6112d9faef537d50143ebc5e9ccf7b32aa320bff/docs/v1-results.md) · [v2 coding tables](https://github.com/Manuele-T/claude-model-router/blob/6112d9faef537d50143ebc5e9ccf7b32aa320bff/docs/v2-results.md)
+
+On five harder coding tasks in v2, the sum of mean costs was $0.26 for Haiku alone and $4.36 for Opus alone. The author reports matching hidden-test scores, differences in qualitative checks, defects in three graders, and restricted access to the private small project. Repricing a worker's traffic as Opus would also miss the extra reading and verification that delegation introduces. [Five-task comparison and limitations](https://github.com/Manuele-T/claude-model-router/blob/6112d9faef537d50143ebc5e9ccf7b32aa320bff/docs/v2-results.md)
+
+<a id="agent-model-router"></a>
+## Agent Model Router sizes the request before delegating
+
+Anmol Rajput's skill assigns light, regular and heavy work to three tiers. The parent can handle short work itself, delegate a self-contained request or suggest a manual switch for a discussion. The author's 15-request demonstration reported $2.70 for an all-Opus session and $2.47 for the router with a Sonnet parent. Three heavy requests reached an Opus helper. No light request reached Haiku. Both the parent model and routing policy changed. The reported agreement with routing rules gives no independent functional grade. [Pinned implementation and demonstration](https://github.com/anmol26rajput/agent-model-router/tree/6ab47049b17f122e683a1cdbe94cbbb349c375ac)
+
+<a id="effortmining"></a>
+## Effortmining calibrates reasoning effort for each class of subtask
+
+This Claude Code project keeps the model fixed and dispatches to worker definitions with different effort settings. It fits a six-class table. On its Opus 4.8 pilot, the calibrated policy used 64.7% fewer **output tokens** than assigning every subagent `xhigh`, at 100% aggregate pass in both arms. The repository gives three repetitions per cell. The coding refit recorded 16/18 at low and 18/18 at medium. Two preregistered composite tests failed to deliver the hoped-for win. Whole-request dollars and parent costs cannot be read from the output-token percentage. [Implementation and calibration](https://github.com/nagisanzenin/effortmining/tree/09090cf7cbca3f6cbf35fe54f018f675bdb49c65) · [Benchmark history](https://github.com/nagisanzenin/effortmining/blob/09090cf7cbca3f6cbf35fe54f018f675bdb49c65/docs/BENCHMARK-STORY.md)
+
+<a id="aider"></a>
+## Aider assigns an architect and an editor
+
+Aider lets one model plan a code change and another express it in the edit format. Its 2024 code-editing benchmark reported 85% with o1-preview as architect and either DeepSeek or o1-mini as editor. The experiment also varied the edit format. This is an implemented role split with task scores. Attributing an end-to-end dollar saving to that score would require a cost comparison. [Author's benchmark and format comparisons](https://aider.chat/2024/09/26/architect.html) · [Model role configuration](https://aider.chat/docs/config/adv-model-settings)
+
+<a id="advisor"></a>
+## Anthropic's cheaper executor can consult a stronger advisor
+
+The executor keeps tools and task state, and can call a stronger model for advice. Anthropic reported a 2.7 percentage point increase on SWE-bench Multilingual at 11.9% lower cost per task for Sonnet 4.6 with an Opus 4.6 advisor against Sonnet alone. Five trials covered 300 problems in nine languages. The solo arm used adaptive thinking. The advisor arm used a suggested prompt and turned thinking off. A later internal coding benchmark reported a 1.7-point gain at roughly 2.1 times the executor's cost, at the edge of run-to-run noise, for a different pairing. Prices, model identities, prompts and consultation frequency all qualify these findings. [First-party experiment and footnote 1](https://claude.com/resources/articles/the-advisor-strategy) · [Later benchmarks and consultation rates](https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence)
+
+<a id="swe-temporal"></a>
+## SWE-Router uses the opening turns to decide whether to restart
+
+In the paper's design, a cheaper agent begins work. A learned value head reads a short trajectory and can continue that agent or dispatch a stronger one from the original issue. On the 100 genuinely held-out SWE-bench Verified instances, the authors' three-turn routing curves improve over prompt-only baselines for both tested pairs. The paper evaluates thresholds on collected trajectories. Route-AUC measures the curve across operating points. It does not specify the dollars a fixed production policy will save. [Paper, Figure 2 and Appendix A](https://arxiv.org/html/2607.00053v1)
+
+<a id="timeout-cascade"></a>
+## Timeout cascades quantify the cost of a failed first attempt
+
+Zhou and colleagues collected single-model trajectories, then **simulated** two-stage policies on the 466 SWE-bench Verified issues with complete traces for both GLM-4.7-Flash and GLM-4.7. The small model gets the first attempt. A timeout or failed test triggers a cold restart. With a 120-minute first-stage budget, the replay went from 2,585 to 2,160 GPU-hours (−16.4%) and from 71.2% to 73.4% resolved. Mean sequential time per issue rose from 41.6 to 84.5 minutes. The replay has access to benchmark test outcomes for escalation. Live router spend, an API tariff and a gate available to a real user are separate questions. [Methods IV-F–G, Table I and latency analysis](https://arxiv.org/html/2611.24324v1)
+
+<a id="triage"></a>
+## Triage proposes a pre-execution decision using code health
+
+Madeyski proposes routing by task metadata and code-health measures, with a common verification gate across three tiers. The paper derives break-even conditions and lays out a 300-issue SWE-bench Lite protocol. The 300 is a planned sample size. The paper reports analytical conditions, leaving realized savings open. [Triage proposal](https://arxiv.org/abs/2604.07494v1)
+
+<a id="mera"></a>
+## MERA adapts the small model as well as the skill
+
+MERA learns from failed calls, updates a collection of procedures and fine-tunes the smaller model. Its verifier can escalate to a larger model. On 582 held-out HumanEval and MBPP problems, the authors report a three-seed mean of 88.3% passing with the deployed policy versus 86.9% with the larger model alone. Normalized serving costs are 60.8 and 100 respectively under an assumed 1-to-10 small-to-large invocation price ratio. The intervention includes weight updates and access to executable tests. The cost ratio is a modeling assumption. [Setup and Tables 1–2](https://arxiv.org/html/2608.10333v1)
+
+<a id="service-routers"></a>
+## Model selection available in inference services
+
+| Implementation | Decision and observable evidence |
+|---|---|
+| Amazon Bedrock intelligent prompt routing | Chooses between two models in one family using predicted response quality and a configurable difference threshold. The documentation identifies specialized workloads as a limitation. [AWS routing guide](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-routing.html) |
+| GitHub Copilot Auto | Considers task complexity and the chosen routing preference. GitHub documents switching along cache boundaries or large changes in conversation complexity. A billing discount and a routing gain are distinct components of a price comparison. [Copilot Auto selection](https://docs.github.com/en/copilot/concepts/models/auto-model-selection) |
+| Microsoft Foundry Model Router | Filters eligible deployments by pool, region and request requirements, ranks them using the request text and applies the selected policy. [Microsoft's routing sequence](https://learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-router-how-it-works) |
+| OpenRouter Auto | Selects a model and reasoning effort per request. Optional response metadata exposes resolved models, candidates and rationale. [OpenRouter Auto documentation](https://openrouter.ai/docs/guides/routing/routers/auto-router) |
+| vLLM Semantic Router | Open-source policy layer selects or combines backends per call while the harness manages tools and task state. [Implementation](https://github.com/vllm-project/semantic-router) |
+
+These are implementation references. Each cited document describes a selection mechanism. None of these entries supplies a paired measurement for this repository's two skills.
+
+<a id="authoring"></a>
+## Testing a skill on each intended model
+
+Anthropic's authoring guide explicitly asks authors to exercise a skill across the models that will use it. It raises a concrete issue for a shared skill file: instructions sufficient for Opus can require more detail for Haiku. This is guidance from the platform owner. Matched task outcomes come from the separate experiments in [Skill outcomes](skill-outcomes.md). [Skill authoring guide](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices)
