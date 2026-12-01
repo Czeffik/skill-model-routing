@@ -1,0 +1,231 @@
+[
+  {
+    "id": "PY-C1",
+    "name": "PY-C1",
+    "prompt": "Implement `merge_windows(windows)` in `solution.py`. We have a list of integer start/end pairs, each with start less than end. Return a new sorted list of pairs that merges overlapping windows and windows that touch. Keep the input unchanged.",
+    "split": "calibration",
+    "artifact": "solution.py",
+    "function": "merge_windows",
+    "starter": "PY-C1/starter",
+    "suite": "PY-C1/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_unsorted_nested_and_disjoint",
+      "test_touching",
+      "test_empty_new_list",
+      "test_input_unchanged"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-C1/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-C1/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "strict_overlap",
+        "path": "PY-C1/controls/strict_overlap.py",
+        "check": "test_touching"
+      }
+    ]
+  },
+  {
+    "id": "PY-C2",
+    "name": "PY-C2",
+    "prompt": "Implement `latest_status(events)` in `solution.py`. Each event is a tuple of item name, integer sequence number and status string. Return a dictionary giving the status at the highest sequence number for each item. For tied numbers use the later entry in the input.",
+    "split": "calibration",
+    "artifact": "solution.py",
+    "function": "latest_status",
+    "starter": "PY-C2/starter",
+    "suite": "PY-C2/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_order_and_interleaving",
+      "test_later_tie",
+      "test_empty"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-C2/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-C2/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "last_event",
+        "path": "PY-C2/controls/last_event.py",
+        "check": "test_order_and_interleaving"
+      },
+      {
+        "kind": "mutant",
+        "name": "first_tie",
+        "path": "PY-C2/controls/first_tie.py",
+        "check": "test_later_tie"
+      }
+    ]
+  },
+  {
+    "id": "PY-C3",
+    "name": "PY-C3",
+    "prompt": "Implement `pack_batches(sizes, limit)` in `solution.py`. Group positive integer sizes into consecutive lists in their original order. Put each size in the current group if it fits, otherwise start another group. Each size fits on its own. Return an empty list for empty input.",
+    "split": "calibration",
+    "artifact": "solution.py",
+    "function": "pack_batches",
+    "starter": "PY-C3/starter",
+    "suite": "PY-C3/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_exact_fill",
+      "test_order_at_overflow",
+      "test_single_item",
+      "test_empty"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-C3/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-C3/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "sorted_sizes",
+        "path": "PY-C3/controls/sorted_sizes.py",
+        "check": "test_order_at_overflow"
+      },
+      {
+        "kind": "mutant",
+        "name": "early_split",
+        "path": "PY-C3/controls/early_split.py",
+        "check": "test_exact_fill"
+      }
+    ]
+  },
+  {
+    "id": "PY-H1",
+    "name": "PY-H1",
+    "prompt": "Fix `next_page(ids, after, limit)` in `solution.py`. IDs are unique integers in ascending order. Return the first `limit` IDs strictly greater than the cursor. A cursor of `None` starts at the beginning. The limit is a nonnegative integer.",
+    "split": "held-out",
+    "artifact": "solution.py",
+    "function": "next_page",
+    "starter": "PY-H1/starter",
+    "suite": "PY-H1/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_existing_cursor",
+      "test_missing_cursor",
+      "test_beginning",
+      "test_zero_cursor",
+      "test_zero_limit",
+      "test_empty_and_final_page"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-H1/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-H1/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "inclusive_cursor",
+        "path": "PY-H1/controls/inclusive_cursor.py",
+        "check": "test_existing_cursor"
+      }
+    ]
+  },
+  {
+    "id": "PY-H2",
+    "name": "PY-H2",
+    "prompt": "Implement `apply_overrides(base, changes)` in `solution.py`. Both arguments are dictionaries with string keys. Return a new dictionary with the changes applied. A value of `None` removes the key if present. All other values, including zero, false and the empty string, are replacements. Leave both input dictionaries unchanged.",
+    "split": "held-out",
+    "artifact": "solution.py",
+    "function": "apply_overrides",
+    "starter": "PY-H2/starter",
+    "suite": "PY-H2/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_update_and_remove",
+      "test_falsy_values",
+      "test_inputs_unchanged",
+      "test_new_dictionary"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-H2/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-H2/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "falsy_deletion",
+        "path": "PY-H2/controls/falsy_deletion.py",
+        "check": "test_falsy_values"
+      },
+      {
+        "kind": "mutant",
+        "name": "mutate_base",
+        "path": "PY-H2/controls/mutate_base.py",
+        "check": "test_inputs_unchanged"
+      }
+    ]
+  },
+  {
+    "id": "PY-H3",
+    "name": "PY-H3",
+    "prompt": "Fix `expand_counts(runs)` in `solution.py`. Each input pair contains a string label and a nonnegative integer count. Return a list repeating each label that many times, in input order. A zero contributes nothing. The same label may occur in multiple pairs.",
+    "split": "held-out",
+    "artifact": "solution.py",
+    "function": "expand_counts",
+    "starter": "PY-H3/starter",
+    "suite": "PY-H3/acceptance.py",
+    "provenance": "project-authored",
+    "checks": [
+      "test_repeated_labels",
+      "test_zero_counts",
+      "test_strings_as_labels",
+      "test_empty"
+    ],
+    "controls": [
+      {
+        "kind": "reference",
+        "name": "reference",
+        "path": "PY-H3/controls/reference.py"
+      },
+      {
+        "kind": "alternative",
+        "name": "alternative",
+        "path": "PY-H3/controls/alternative.py"
+      },
+      {
+        "kind": "mutant",
+        "name": "aggregate_labels",
+        "path": "PY-H3/controls/aggregate_labels.py",
+        "check": "test_repeated_labels"
+      }
+    ]
+  }
+]
