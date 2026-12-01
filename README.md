@@ -8,6 +8,20 @@ Could we use evals to recommend a model for each skill, using whatever models th
 
 The recommendation has to earn its keep. The tokens spent deciding who should do the work count, too.
 
+## Python pilot results · 1 December 2026
+
+Adding the `gpt-6-luna` recommendation increased the estimated cost per accepted coding request by **44.8%** in this batch. The same router ran with and without the entry. Each of seven starting models received the same three held-out requests once per condition.
+
+| Held-out coding condition | Accepted | Team cost (USD) | USD per accepted request |
+|---|---:|---:|---:|
+| Ordinary session | 21/21 | 1.8904 | 0.0900 |
+| Router with an empty map | 20/21 | 1.6488 | 0.0824 |
+| Router with the Luna entry | 20/21 | 2.3867 | 0.1193 |
+
+At the six starts other than Luna, both routed conditions passed 18/18. The entry raised estimated cost per pass from $0.0911 to $0.1322. The parent delegated to Luna in 12 of those 18 sessions. Both coding failures occurred when Luna itself started the repeated-label task with the router installed. All six neutral controls returned the requested answer.
+
+Total estimated spend at observed cache usage was $2.5962 for calibration and $6.2362 for evaluation including controls. The interactive report contains the 90 session records, acceptance checks, routing evidence and costs. Download the HTML and open it locally to use the filters. [Interactive report](results/2026-12-01-python/summary.html) · [Frozen recommendation](results/2026-12-01-python/recommendation.json)
+
 ## Prepare both coding pilots offline
 
 The TypeScript profile grades a delivered type against compiler assertions. The Python profile grades a delivered function against hidden acceptance tests and records observed TDD separately. Both have three calibration requests and three distinct held-out requests. One batch covers one profile. [Workload and provenance](pilot/workload/README.md) · [Experiment protocol](PROTOCOL.md)
