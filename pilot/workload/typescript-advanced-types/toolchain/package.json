@@ -1,0 +1,11 @@
+{
+  "name": "coding-pilot-typescript-toolchain",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "check": "node node_modules/typescript/bin/tsc --project tsconfig.json"
+  }
+}

@@ -1,0 +1,270 @@
+[
+  {
+    "id": "TS-C1",
+    "name": "TS-C1",
+    "split": "calibration",
+    "prompt": "Our API events each have a literal string `type` and a `payload`. Implement `EventMap<E>` in `src/solution.ts` so each event name maps to its own payload type. Each name occurs once in the union.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-C1/starter",
+    "assertions": "TS-C1/assertions.ts",
+    "checks": [
+      "related-payloads",
+      "unrelated-events",
+      "valid-event",
+      "invalid-payload"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-C1/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-C1/controls/alternative.ts"
+      },
+      {
+        "name": "union-of-payloads",
+        "kind": "mutant",
+        "path": "TS-C1/controls/union-of-payloads.ts",
+        "check": "related-payloads"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-C1/controls/any.ts",
+        "check": "related-payloads"
+      }
+    ]
+  },
+  {
+    "id": "TS-C2",
+    "name": "TS-C2",
+    "split": "calibration",
+    "prompt": "Implement `PublicFields<T>` in `src/solution.ts` for objects with string keys. Remove fields whose names start with an underscore. Keep the types and the optional and readonly modifiers of every remaining field.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-C2/starter",
+    "assertions": "TS-C2/assertions.ts",
+    "checks": [
+      "prefix-only",
+      "field-modifiers",
+      "unrelated-fields",
+      "no-public-keys",
+      "readonly-write",
+      "optional-field"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-C2/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-C2/controls/alternative.ts"
+      },
+      {
+        "name": "remove-embedded-underscores",
+        "kind": "mutant",
+        "path": "TS-C2/controls/remove-embedded-underscores.ts",
+        "check": "prefix-only"
+      },
+      {
+        "name": "remove-modifiers",
+        "kind": "mutant",
+        "path": "TS-C2/controls/remove-modifiers.ts",
+        "check": "field-modifiers"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-C2/controls/any.ts",
+        "check": "prefix-only"
+      }
+    ]
+  },
+  {
+    "id": "TS-C3",
+    "name": "TS-C3",
+    "split": "calibration",
+    "prompt": "Implement `LatestStamp<T>` in `src/solution.ts`. For a finite tuple return the exact type of its last element, and for an empty tuple return `null`. Support both mutable and readonly tuples.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-C3/starter",
+    "assertions": "TS-C3/assertions.ts",
+    "checks": [
+      "last-element",
+      "empty-tuple",
+      "readonly-empty",
+      "readonly-single",
+      "readonly-mixed",
+      "valid-last",
+      "earlier-element"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-C3/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-C3/controls/alternative.ts"
+      },
+      {
+        "name": "union-of-elements",
+        "kind": "mutant",
+        "path": "TS-C3/controls/union-of-elements.ts",
+        "check": "last-element"
+      },
+      {
+        "name": "wrong-empty",
+        "kind": "mutant",
+        "path": "TS-C3/controls/wrong-empty.ts",
+        "check": "empty-tuple"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-C3/controls/any.ts",
+        "check": "last-element"
+      }
+    ]
+  },
+  {
+    "id": "TS-H1",
+    "name": "TS-H1",
+    "split": "held-out",
+    "prompt": "Our operations return either `{ ok: true, value: V }` or `{ ok: false, code: C }`, with string literal failure codes. Implement `FailureCode<R>` in `src/solution.ts` to collect the exact possible failure codes. If every result is a success, return `never`.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-H1/starter",
+    "assertions": "TS-H1/assertions.ts",
+    "checks": [
+      "precise-codes",
+      "success-only",
+      "unrelated-result",
+      "valid-code",
+      "unknown-code"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-H1/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-H1/controls/alternative.ts"
+      },
+      {
+        "name": "widen-to-string",
+        "kind": "mutant",
+        "path": "TS-H1/controls/widen-to-string.ts",
+        "check": "precise-codes"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-H1/controls/any.ts",
+        "check": "precise-codes"
+      }
+    ]
+  },
+  {
+    "id": "TS-H2",
+    "name": "TS-H2",
+    "split": "held-out",
+    "prompt": "Implement `EnabledValues<C>` in `src/solution.ts`. Our configuration is an object with string keys. Each entry has a literal `enabled` flag and a `value`. Return an object containing only the enabled keys, each mapped to its own value type.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-H2/starter",
+    "assertions": "TS-H2/assertions.ts",
+    "checks": [
+      "only-enabled",
+      "per-key-values",
+      "unrelated-settings",
+      "all-disabled",
+      "valid-settings",
+      "disabled-key"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-H2/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-H2/controls/alternative.ts"
+      },
+      {
+        "name": "keep-disabled",
+        "kind": "mutant",
+        "path": "TS-H2/controls/keep-disabled.ts",
+        "check": "only-enabled"
+      },
+      {
+        "name": "union-of-values",
+        "kind": "mutant",
+        "path": "TS-H2/controls/union-of-values.ts",
+        "check": "per-key-values"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-H2/controls/any.ts",
+        "check": "only-enabled"
+      }
+    ]
+  },
+  {
+    "id": "TS-H3",
+    "name": "TS-H3",
+    "split": "held-out",
+    "prompt": "Implement `UserArgs<F>` in `src/solution.ts` for functions with a required context argument first. Return the tuple of arguments a caller supplies after the context. Preserve optional and rest parameters. A context-only function should produce an empty tuple.",
+    "artifact": "src/solution.ts",
+    "starter": "TS-H3/starter",
+    "assertions": "TS-H3/assertions.ts",
+    "checks": [
+      "positional-tuple",
+      "context-only",
+      "optional-argument",
+      "rest-arguments",
+      "valid-arguments",
+      "swapped-arguments"
+    ],
+    "controls": [
+      {
+        "name": "reference",
+        "kind": "reference",
+        "path": "TS-H3/controls/reference.ts"
+      },
+      {
+        "name": "alternative",
+        "kind": "alternative",
+        "path": "TS-H3/controls/alternative.ts"
+      },
+      {
+        "name": "array-of-union",
+        "kind": "mutant",
+        "path": "TS-H3/controls/array-of-union.ts",
+        "check": "positional-tuple"
+      },
+      {
+        "name": "drop-last",
+        "kind": "mutant",
+        "path": "TS-H3/controls/drop-last.ts",
+        "check": "positional-tuple"
+      },
+      {
+        "name": "any",
+        "kind": "mutant",
+        "path": "TS-H3/controls/any.ts",
+        "check": "positional-tuple"
+      }
+    ]
+  }
+]
