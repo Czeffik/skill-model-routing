@@ -190,6 +190,11 @@ class HtmlReportTest(unittest.TestCase):
                       "Observed red-to-green cycle</h4><p>unknown"):
             self.assertIn(value, html)
         self.assertIn('data-task="pass"', html)
+        exposed = dict(row, task="unverified", exposure={"evidence": "trace line 4: read <acceptance.py>"})
+        html = html_report.session(exposed, False)
+        self.assertIn("Task invalidated by grader exposure", html)
+        self.assertIn("read &lt;acceptance.py&gt;", html)
+        self.assertIn('data-task="unverified"', html)
 
 
 if __name__ == "__main__":

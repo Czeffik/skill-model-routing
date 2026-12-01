@@ -142,6 +142,9 @@ def artifact_evidence(row):
     grade = row.get("grade") or {}
     files = (row.get("capture") or {}).get("files", [])
     output = ""
+    if row.get("exposure"):
+        output += ("<h4>Task invalidated by grader exposure</h4>"
+                   + code_block(row["exposure"]["evidence"]))
     if files:
         output += '<h4>Captured files</h4>' + table(["File", "SHA-256"], [
             [f["path"], f.get("sha256")] for f in files])
@@ -155,6 +158,8 @@ def artifact_evidence(row):
     if row["profile"] == "test-driven-development" and row["group"] != "control":
         tdd = row.get("tdd") or {}
         output += "<h4>Observed red-to-green cycle</h4><p>" + text(tdd.get("status", "unknown")) + "</p>"
+        if tdd.get("reason"):
+            output += '<p class="evidence">' + text(tdd["reason"]) + '</p>'
         if tdd.get("citations"):
             output += code_block(tdd["citations"])
     return output
@@ -279,12 +284,7 @@ def case_cards(rows):
         row = trials[0]
         contract = ""
         if "profile" in row:
-            grader = row.get("grader")
-            if not grader:
-                grader = "Whole-answer comparison" if group == "control" else (
-                    "TypeScript 5.9.3 compiler assertions" if row["profile"] == "typescript-advanced-types"
-                    else "Python unittest acceptance suite")
-            fields = [("Grader", grader), ("Required output", row.get("artifact") or "Final message")]
+            fields = [("Grader", row.get("grader")), ("Required output", row["artifact"])]
             if row.get("starter"):
                 fields.append(("Starter directory", row["starter"]))
             contract = ('<details class="drill contract"><summary>Request and grading contract</summary>'
