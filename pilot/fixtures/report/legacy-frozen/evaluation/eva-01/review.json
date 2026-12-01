@@ -1,0 +1,26 @@
+{
+  "attempt_id": "eva-01",
+  "criteria": [
+    {
+      "criterion": "Give an example.",
+      "status": "unverified",
+      "evidence": ""
+    },
+    {
+      "criterion": "Explain the naming choice.",
+      "status": "unverified",
+      "evidence": ""
+    }
+  ],
+  "routing": {
+    "skill_loads": {
+      "value": [
+        {
+          "thread_id": "fixture-parent",
+          "skill": "redis-core"
+        }
+      ],
+      "evidence": "Fixture trace, parent skill load."
+    }
+  }
+}

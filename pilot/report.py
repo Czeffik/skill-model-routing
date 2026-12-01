@@ -53,6 +53,8 @@ def _expected_execution(row):
         return "direct (explicit skill)"
     if row["arm"] == "C-absent" and row["expected_skill"]:
         return "stay (no recommendation)"
+    if "profile" in row and row["arm"].startswith("C-") and not row["expected_skill"]:
+        return "router first, then stay without a target"
     if not row["arm"].startswith("C-") or not row["expected_skill"] or not row.get("recommended"):
         return "ordinary"
     model = row["recommended"]
@@ -238,7 +240,7 @@ def summary(rows):
         _table(
             ["ID", "Phase", "Group", "Case", "Arm", "Requested parent", "Effort", "Expected target",
              "Expected execution", "Task", "Route", "Uncached input", "Cached input", "Output", "Seconds", "USD",
-             "Cache hit", "Peak input tokens", "Fixed-traffic uncached USD"],
+             "Cache hit", "Peak input tokens", "Hypothetical full-price USD"],
             details,
         ),
         "## Observed routing",
@@ -269,21 +271,18 @@ def summary(rows):
         "Fixed-traffic uncached USD reprices the observed token traffic at full input rates. Real executions "
         "with caching disabled can produce different traffic and latency.",
         _table(["Phase", "Group", "Arm", "Requested parent", "Hits / known", "Unknown hit status",
-                "Cached input share", "Peak input tokens", "Fixed-traffic uncached USD"],
+                "Cached input share", "Peak input tokens", "Hypothetical full-price USD"],
                [list(key) + _cache_metrics(by_arm[key]) for key in keys]),
         "## Experimental spend by phase",
         "These totals count physical requests across the experiment. The arm rows above "
         "give the cost of serving a request under each policy.",
-        _table(["Phase", "Planned", "Attempted", "Total USD", "Fixed-traffic uncached USD"], stages),
+        _table(["Phase", "Planned", "Attempted", "Total USD", "Hypothetical full-price USD"], stages),
     ]) + "\n"
 
 
-def write_html(batch):
-    """Render from the batch's saved plans and evidence, without launching a stage."""
-    # The runner imports summary() for its text previews. Import it only in the
-    # standalone report entry point so historical experiment signatures stay usable.
-    from run import collect, prompt, read
-    from html_report import render
+def read_batch(batch):
+    """Prefer live stages to a preparation scenario. All inputs come from the saved evidence."""
+    from run import collect, read
 
     batch = Path(batch).resolve()
     stages = []
@@ -297,27 +296,72 @@ def write_html(batch):
         for row in rows:
             path = stage / row['id']
             answer = path / 'answer.txt'
-            review_file = path / 'review.json'
-            review = read(review_file) if review_file.is_file() else {}
-            if review.get('attempt_id') != row['id']:
-                review = {}
-            row['criteria'] = review.get('criteria', [])
-            if 'observations' in row:
-                routing = review.get('routing')
-                row['observations']['routing'] = routing if isinstance(routing, dict) else {}
+            if 'profile' not in row:
+                # Legacy text attempts carried manual criteria and no persisted sent message.
+                review_file = path / 'review.json'
+                review = read(review_file) if review_file.is_file() else {}
+                if review.get('attempt_id') != row['id']:
+                    review = {}
+                row['criteria'] = review.get('criteria', [])
+                if 'observations' in row:
+                    row['observations']['routing'] = review.get('routing') or {}
+                prefix = '$' + row['expected_skill'] + '\n\n' if phase == 'calibration' else ''
+                row['message'] = prefix + row['prompt']
             row['answer'] = answer.read_text(encoding='utf-8') if answer.is_file() else None
-            row['message'] = prompt(row)
         stages.append((plan, rows))
     if not stages:
-        raise ValueError(f'No recorded plan in {batch}')
+        preview_file = batch / 'preparation/plan.json'
+        if not preview_file.is_file():
+            raise ValueError(f'No recorded plan in {batch}')
+        plan = read(preview_file)
+        if not plan.get('hypothetical_winner'):
+            raise ValueError('Preparation plan must name its hypothetical winner')
+        stages.append((plan, [dict(item, task='planned', route='planned', answer=None)
+                              for item in plan['attempts']]))
 
     freeze_file = batch / 'recommendation.json'
     frozen = read(freeze_file) if freeze_file.is_file() else None
+    self_file = batch / 'preparation/self-checks.json'
+    checks = read(self_file) if self_file.is_file() else None
+    if checks is not None:
+        for plan, _ in stages:
+            if checks.get('profile') != plan['manifest']['profile'] or checks.get('signatures') != plan['signatures']:
+                raise ValueError('Verifier self-checks belong to different profile inputs')
+    return stages, frozen, checks
+
+
+def markdown(batch):
+    from html_report import decision
+
+    stages, frozen, checks = read_batch(batch)
+    plan = stages[0][0]
+    profile = plan['manifest']['profile']
+    title = f"# {profile} · {Path(batch).name}"
+    if plan.get('hypothetical_winner'):
+        status = f"Preparation preview. Zero model attempts. Hypothetical winner: {plan['hypothetical_winner']}."
+    else:
+        status = ' '.join(decision(stages, frozen))
+    sections = [title, status, summary([r for _, rows in stages for r in rows])]
+    if checks is not None:
+        sections.extend(['## Grader self-checks', _table(
+            ['Case', 'Artifact', 'Expected', 'Actual', 'Matched', 'Target check', 'Diagnostic'],
+            [[r['case'], r['name'], r['expected'], r['actual'], r['matched'], r.get('check') or '',
+              r.get('diagnostic') or ''] for r in checks['results']])])
+    return '\n\n'.join(sections)
+
+
+def write_html(batch):
+    """Render a standalone file using only saved batch evidence."""
+    from run import read
+    from html_report import render
+
+    batch = Path(batch).resolve()
+    stages, frozen, checks = read_batch(batch)
     notes_file = batch / 'report-notes.json'
     notes = read(notes_file) if notes_file.is_file() else []
     if not isinstance(notes, list) or not all(isinstance(note, str) for note in notes):
         raise ValueError(f'{notes_file} must contain a JSON list of plain-text paragraphs')
-    document = render(batch.name, stages, frozen, notes=notes)
+    document = render(batch.name, stages, frozen, notes=notes, self_checks=checks)
     target = batch / 'summary.html'
     with TemporaryDirectory(dir=batch) as scratch:
         temporary = Path(scratch) / target.name

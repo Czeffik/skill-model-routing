@@ -1,0 +1,24 @@
+{
+  "exit_code": 0,
+  "client_version": "fixture-client",
+  "elapsed_seconds": 4,
+  "root_id": "fixture-parent",
+  "cost_usd": "0.35",
+  "cost_no_cache_usd": "0.56",
+  "cache_hit": true,
+  "peak_input_tokens": 24,
+  "tokens": {
+    "uncached_input": 20,
+    "cached_input": 4,
+    "output": 3
+  },
+  "delegated": false,
+  "spawn_requests": [],
+  "threads": [
+    {
+      "thread_id": "fixture-parent",
+      "model": "fixture-alpha",
+      "effort": "low"
+    }
+  ]
+}

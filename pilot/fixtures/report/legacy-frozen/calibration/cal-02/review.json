@@ -1,0 +1,26 @@
+{
+  "attempt_id": "cal-02",
+  "criteria": [
+    {
+      "criterion": "Give an example.",
+      "status": "pass",
+      "evidence": "answer.txt line 1"
+    },
+    {
+      "criterion": "Explain the naming choice.",
+      "status": "pass",
+      "evidence": "answer.txt line 1"
+    }
+  ],
+  "routing": {
+    "skill_loads": {
+      "value": [
+        {
+          "thread_id": "fixture-parent",
+          "skill": "redis-core"
+        }
+      ],
+      "evidence": "Fixture trace, parent skill load."
+    }
+  }
+}

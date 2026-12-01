@@ -1,0 +1,61 @@
+{
+  "config": {
+    "models": [
+      "fixture-alpha",
+      "fixture-beta"
+    ],
+    "repetitions": 1,
+    "effort": "low",
+    "prices": {
+      "basis": "Synthetic prices for report verification."
+    }
+  },
+  "manifest": {
+    "profile": "redis-core",
+    "revision": "fixture-revision"
+  },
+  "attempts": [
+    {
+      "id": "eva-01",
+      "phase": "evaluation",
+      "arm": "B",
+      "case": "fixture-keys",
+      "repeat": 1,
+      "group": "redis",
+      "expected_skill": "redis-core",
+      "model": "fixture-alpha",
+      "effort": "low",
+      "recommended": "fixture-alpha",
+      "prompt": "How should we name the example key?",
+      "expectations": [
+        "Give an example.",
+        "Explain the naming choice."
+      ]
+    },
+    {
+      "id": "eva-02",
+      "phase": "evaluation",
+      "arm": "A",
+      "case": "fixture-keys",
+      "repeat": 1,
+      "group": "redis",
+      "expected_skill": "redis-core",
+      "model": "fixture-beta",
+      "effort": "low",
+      "recommended": "fixture-alpha",
+      "prompt": "How should we name the example key?",
+      "expectations": [
+        "Give an example.",
+        "Explain the naming choice."
+      ]
+    }
+  ],
+  "recommendation": {
+    "profile": "redis-core",
+    "model": "fixture-alpha",
+    "effort": "low",
+    "mean_usd_per_pass": "0.35"
+  },
+  "client_version": "fixture-client",
+  "signatures": {}
+}

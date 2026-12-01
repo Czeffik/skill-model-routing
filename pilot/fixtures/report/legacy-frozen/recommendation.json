@@ -1,0 +1,6 @@
+{
+  "profile": "redis-core",
+  "model": "fixture-alpha",
+  "effort": "low",
+  "mean_usd_per_pass": "0.35"
+}

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>@@PROFILE@@ · @@BATCH@@</title>
@@ -426,6 +427,12 @@ select {
   gap: 5px 12px;
   padding: 13px 0 0;
 }
+
+.case, .contract { min-width: 0; }
+.contract { grid-column: 1 / -1; }
+.self-check small { margin-left: .4em; color: var(--mute); }
+.session-body td { overflow-wrap: anywhere; }
+.section > table, #self-checks .sub { margin: 14px 0; }
 
 .case h3 {
   font-size: 17px;
@@ -872,10 +879,6 @@ footer .wrap {
     color: var(--mute);
     font-size: 12px;
   }
-  .fraction::after {
-    content: " passed";
-    font: 12px var(--sans);
-  }
   .cost-cell {
     grid-column: 2;
     grid-row: 1;
@@ -1025,16 +1028,17 @@ footer .wrap {
 <a class="skip" href="#comparison">Skip to model comparison</a>
 <header><div class="wrap topbar">
 <a class="brand" href="#top"><span class="emblem" aria-hidden="true"><i></i><i></i><i></i></span>Skill model routing</a>
-<nav aria-label="Report"><a href="#comparison">Models</a><a href="#sessions">Sessions</a><a href="#method">Method</a></nav>
+<nav aria-label="Report"><a href="#comparison">Models</a>@@VERIFIERLINK@@<a href="#sessions">Sessions</a><a href="#method">Method</a></nav>
 </div></header>
 <main class="wrap">
 <section class="hero" aria-labelledby="outcome-title">
 <div><div class="tagline"><span>@@PROFILE@@</span><span class="sep" aria-hidden="true"></span><span>@@BATCH@@</span></div>
 <h1 id="outcome-title">@@HEADLINE@@</h1>
 <p class="hero-description">@@DECISION@@</p></div>
-<dl class="stats"><div class="measure"><dt>Accepted answers</dt><dd class="hero-n">@@PASS@@ <span class="denom">/ @@ATTEMPTED@@</span></dd></div><div class="measure"><dt>Estimated batch cost · USD</dt><dd class="hero-n">@@TOTAL@@</dd></div></dl>
+<dl class="stats"><div class="measure"><dt>Accepted skill requests / attempted</dt><dd class="hero-n">@@RATE@@</dd></div><div class="measure"><dt>Estimated batch cost · USD</dt><dd class="hero-n">@@TOTAL@@</dd></div></dl>
 </section>
 @@NOTES@@
+@@SCHEDULE@@
 <section class="section" id="comparison" aria-labelledby="models-title">
 <div class="section-head"><div><h2 id="models-title">Model comparison</h2><p class="sub">Select a trial to read its answer and see the grading evidence.</p></div>
 <div class="fields"><label class="field"><span>Cost metric</span><select id="metric"><option value="total">Total cost</option><option value="perPass">Cost per accepted answer</option><option value="fullPrice">Full input price · hypothetical</option></select></label>
@@ -1044,6 +1048,7 @@ footer .wrap {
 <p class="sub" id="metric-note" aria-live="polite">Costs use the standard API rates and the cache usage recorded in each session.</p>
 <div class="cases">@@CASES@@</div>
 </section>
+@@SELFCHECKS@@
 <section class="section" id="sessions" aria-labelledby="sessions-title"><div class="section-head"><h2 id="sessions-title">Session explorer</h2><span class="counts" id="session-count" aria-live="polite">@@COUNT@@ of @@COUNT@@ sessions</span></div>
 <div class="session-controls"><div class="fields">
 @@FILTERS@@

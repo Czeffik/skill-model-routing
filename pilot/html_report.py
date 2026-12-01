@@ -2,6 +2,7 @@
 
 from collections import Counter, defaultdict
 from html import escape
+import json
 from pathlib import Path
 import re
 
@@ -99,12 +100,16 @@ def facts(items, css_class="facts"):
 
 
 def criterion_results(row):
+    if "profile" in row:
+        for check in (row.get("grade") or {}).get("checks", []):
+            yield check["id"], check["status"], check.get("diagnostic") or ""
+        return
     entries = row.get("criteria", [])
     if not isinstance(entries, list):
         entries = []
     reviews = {item["criterion"]: item for item in entries
                if isinstance(item, dict) and isinstance(item.get("criterion"), str)}
-    for criterion in row["expectations"]:
+    for criterion in row.get("expectations", []):
         entry = reviews.get(criterion, {})
         citation = entry.get("evidence")
         if not isinstance(citation, str) or not citation.strip():
@@ -118,9 +123,41 @@ def criterion_results(row):
 def grades(row):
     items = []
     for criterion, status, citation in criterion_results(row):
+        if "profile" in row:
+            body = code_block(citation) if citation else ""
+        else:
+            body = f'<p class="evidence">{inline(citation) or "No cited review."}</p>'
         items.append(f'<li><div class="criterion-head">{badge(status)}<span>{inline(criterion)}</span></div>'
-                     f'<p class="evidence">{inline(citation) or "No cited review."}</p></li>')
+                     f'{body}</li>')
     return '<ol class="criteria">' + "".join(items) + "</ol>"
+
+
+def code_block(value):
+    if not isinstance(value, str):
+        value = json.dumps(value, indent=2, ensure_ascii=False)
+    return f'<pre class="request-text">{text(value)}</pre>'
+
+
+def artifact_evidence(row):
+    grade = row.get("grade") or {}
+    files = (row.get("capture") or {}).get("files", [])
+    output = ""
+    if files:
+        output += '<h4>Captured files</h4>' + table(["File", "SHA-256"], [
+            [f["path"], f.get("sha256")] for f in files])
+    if grade:
+        output += f'<p>{text(grade.get("reason") or "")}</p>' + grades(row)
+        details = {k: v for k, v in grade.items() if k not in ("reason", "checks", "verdict")}
+        if details:
+            output += '<details class="drill"><summary>Verifier record</summary>' + code_block(details) + '</details>'
+    else:
+        output += "<p>" + ("Checks planned." if row["task"] == "planned" else "Grade unavailable.") + "</p>"
+    if row["profile"] == "test-driven-development" and row["group"] != "control":
+        tdd = row.get("tdd") or {}
+        output += "<h4>Observed red-to-green cycle</h4><p>" + text(tdd.get("status", "unknown")) + "</p>"
+        if tdd.get("citations"):
+            output += code_block(tdd["citations"])
+    return output
 
 
 def session(row, mixed):
@@ -157,11 +194,14 @@ def session(row, mixed):
     if evidence.get("evidence_recovery"):
         notes.append('<p class="evidence">Accounting was recovered from the original session records.</p>')
     cost = money(row.get("cost_usd"), "Planned" if row["task"] == "planned" else "Unknown")
+    grading = artifact_evidence(row) if "profile" in row else grades(row)
+    answer = row.get("answer")
+    answer_body = "<p>Empty final message.</p>" if answer == "" else answer_html(answer)
     return f'''<details class="session" id="{rid}" {data}>
 <summary><span class="sid">{rid}</span><span class="session-name"><strong>{text(row["model"])}</strong><small>{text(label)}</small></span>
 {badge(row["task"])}<span class="session-cost">{cost}</span><span class="arrow" aria-hidden="true"></span></summary>
-<div class="session-body"><div class="audit-cols"><section class="answer"><h3>Final answer</h3>{answer_html(row.get("answer"))}</section>
-<section><h3>Grading criteria</h3>{grades(row)}</section></div>
+<div class="session-body"><div class="audit-cols"><section class="answer"><h3>Final answer</h3>{answer_body}</section>
+<section><h3>{"Acceptance evidence" if "profile" in row else "Grading criteria"}</h3>{grading}</section></div>
 <details class="drill"><summary>Original request</summary><pre class="request-text">{text(row["message"])}</pre></details>
 <details class="drill"><summary>Routing and cost evidence</summary>{facts(metrics)}{''.join(notes)}</details></div></details>'''
 
@@ -178,8 +218,9 @@ def decision(stages, frozen):
             grouped[r["model"]].append(r)
         if any(r["task"] in ("planned", "unverified") or r["route"] != "hit" or
                r.get("client_version") != plan["client_version"] for r in calibration):
-            return "Calibration incomplete.", "The decision requires reviewed answers, confirmed direct skill use and matching client configurations."
-        if set(grouped) != set(plan["config"]["models"]):
+            return "Calibration incomplete.", "The decision requires verified task results, confirmed direct skill use and matching client configurations."
+        if (set(grouped) != set(plan["config"]["models"]) or
+                any(len(group) != plan["config"]["repetitions"] for group in grouped.values())):
             return "Calibration incomplete.", "The plan requires attempts from every configured model."
         qualifying = [group for group in grouped.values() if all(r["task"] == "pass" for r in group)]
         if not qualifying:
@@ -216,7 +257,7 @@ def model_matrix(grouped, mixed):
         subtitle = " · ".join((phase, group, arm, effort)) if mixed else effort
         rows.append(f'''<div class="model-row" data-model="{text(model)}" data-passes="{passes}" data-missing="{missing}" {attributes}>
 <strong class="model-id">{text(model)}<small>{text(subtitle)}</small></strong><div class="marks">{''.join(marks)}</div>
-<span class="fraction">{passes}/{len(attempted)}</span><div class="cost-cell"><div class="track" aria-hidden="true"><span class="fill"></span></div>
+<span class="fraction">{str(passes) + "/" + str(len(attempted)) if attempted else "Planned"}</span><div class="cost-cell"><div class="track" aria-hidden="true"><span class="fill"></span></div>
 <span class="money">{money(total, missing)}</span></div></div>''')
     return "\n".join(rows)
 
@@ -235,9 +276,27 @@ def case_cards(rows):
         if failures:
             criterion, count = failures.most_common(1)[0]
             common = f"<p>{count} failed on the most frequently missed criterion. {inline(criterion)}</p>"
-        cards.append(f'<div class="case"><h3>{text(case.replace("-", " ").capitalize())}</h3>'
-                     f'<span class="case-count">{passes} / {len(attempted)} passed</span>'
-                     f'<p>{text(phase.title())} · {text(group)}</p>{common}</div>')
+        row = trials[0]
+        contract = ""
+        if "profile" in row:
+            grader = row.get("grader")
+            if not grader:
+                grader = "Whole-answer comparison" if group == "control" else (
+                    "TypeScript 5.9.3 compiler assertions" if row["profile"] == "typescript-advanced-types"
+                    else "Python unittest acceptance suite")
+            fields = [("Grader", grader), ("Required output", row.get("artifact") or "Final message")]
+            if row.get("starter"):
+                fields.append(("Starter directory", row["starter"]))
+            contract = ('<details class="drill contract"><summary>Request and grading contract</summary>'
+                        + code_block(row["message"]) + facts(fields))
+            if row.get("starter_source") is not None:
+                contract += "<h4>Starter</h4>" + code_block(row["starter_source"])
+            if row.get("checks"):
+                contract += "<h4>Required checks</h4>" + code_block(row["checks"])
+            contract += "</details>"
+        outcome = f"{passes} / {len(attempted)} passed" if attempted else "Planned"
+        cards.append(f'<div class="case"><h3>{text(case)}</h3><span class="case-count">{outcome}</span>'
+                     f'<p>{text(row.get("split", phase).title())} · {text(group)}</p>{common}{contract}</div>')
     return "".join(cards)
 
 
@@ -287,7 +346,47 @@ def filter_control(field, label, rows):
             f'<option value="">All</option>{values}</select></label>')
 
 
-def render(batch_name, stages, frozen=None, notes=None):
+def preparation_schedule(rows, winner):
+    counts = Counter((r["phase"], r["group"] == "control", r["arm"]) for r in rows)
+    calibration = sum(n for (phase, _, _), n in counts.items() if phase == "calibration")
+    ordinary = counts["evaluation", False, "A"] + counts["evaluation", False, "B"]
+    records = [
+        ("Calibration", calibration, "Three distinct coding requests per configured model"),
+        ("Ordinary held-out", ordinary, "The winner's ordinary requests also supply baseline B"),
+        ("C-absent held-out", counts["evaluation", False, "C-absent"], "Router with an empty mapping"),
+        ("C-present held-out", counts["evaluation", False, "C-present"], "Same router with the frozen entry"),
+        ("Neutral controls", sum(n for (_, control, _), n in counts.items() if control),
+         "Each neutral request uses the same assigned start across all three conditions"),
+    ]
+    return ('<section class="section" id="schedule"><h2>Conditional schedule</h2>'
+            f'<p class="sub">This profile stops after {calibration} requests if no model qualifies. '
+            f'The {len(rows)}-request scenario below assumes {text(winner)} qualifies and wins. '
+            'Across both independent profiles, zero, one or two winners yield 42, 111 or 180 requests.</p>'
+            + table(["Stage and workload", "Requests", "Assignment"], records) + '</section>')
+
+
+def verifier_section(checks):
+    if checks is None:
+        return ""
+    records = checks["results"]
+    rows = []
+    for r in records:
+        detail = facts([("Case", r["case"]), ("Control", r["kind"]), ("Expected verdict", r["expected"]),
+                        ("Actual verdict", r["actual"]), ("Target check", r.get("check")),
+                        ("Artifact", r.get("artifact")), ("SHA-256", r.get("sha256"))])
+        if r.get("diagnostic"):
+            detail += code_block(r["diagnostic"])
+        matched = "Matched" if r["matched"] else "Mismatch"
+        rows.append(f'<details class="drill self-check" data-kind="{text(r["kind"])}">'
+                    f'<summary>{text(r["case"])} · {text(r["name"])} <small>{matched}</small></summary>{detail}</details>')
+    count = sum(r["matched"] for r in records)
+    return ('<section class="section" id="self-checks"><h2>Grader self-checks</h2>'
+            f'<p class="sub">{count} of {len(records)} controls matched their expected verifier result. '
+            'These local artifacts exercise the grader independently of model attempts and spend.</p>'
+            + "".join(rows) + '</section>')
+
+
+def render(batch_name, stages, frozen=None, notes=None, self_checks=None):
     """Report on recorded stages. Rendering never starts a session or freezes a decision."""
     rows = [r for plan, stage_rows in stages for r in stage_rows]
     if len({r["id"] for r in rows}) != len(rows):
@@ -297,13 +396,21 @@ def render(batch_name, stages, frozen=None, notes=None):
         grouped[r["phase"], r["group"], r["arm"], r["model"], r["effort"]].append(r)
     mixed = len({key[:3] for key in grouped}) > 1
     attempted = [r for r in rows if r["task"] != "planned"]
+    task_attempts = [r for r in attempted if r["group"] != "control"]
     plan = stages[0][0]
-    headline, detail = decision(stages, frozen)
+    preview_winner = plan.get("hypothetical_winner")
+    if preview_winner:
+        headline, detail = "Preparation preview.", "Zero model attempts. Calibration and held-out results are unmeasured."
+    else:
+        headline, detail = decision(stages, frozen)
     controls = [("model", "Model"), ("case", "Case"), ("task", "Outcome")]
     if mixed:
         controls.extend([("phase", "Phase"), ("group", "Group"), ("arm", "Arm")])
     source_facts = [("Client", plan["client_version"]), ("Profile", plan["manifest"]["profile"]),
                     ("Upstream revision", plan["manifest"]["revision"])]
+    toolchain = plan["signatures"].get("toolchain")
+    toolchain_details = ('<details class="drill"><summary>Pinned verifier toolchain</summary>'
+                         + code_block(toolchain) + '</details>') if toolchain else ""
     dates = sorted({e["started_utc"][:10] for row in rows
                     if (e := (row.get("observations") or {}).get("evidence") or {}).get("started_utc")})
     if dates:
@@ -311,12 +418,17 @@ def render(batch_name, stages, frozen=None, notes=None):
     method = (facts(source_facts, "meta-values") + f'<p>{text(plan["config"]["prices"]["basis"])}</p>'
               '<p>Each session represents one complete user request, including any children. The estimated cost uses '
               'recorded cache usage. Full-input repricing applies a hypothetical tariff to the same traffic. '
-              'A missing observation leaves the corresponding aggregate unknown.</p>' + aggregates(grouped, rows))
+              'A missing observation leaves the corresponding aggregate unknown.</p>' + toolchain_details
+              + aggregates(grouped, rows))
     values = {
         "BATCH": text(batch_name), "PROFILE": text(plan["manifest"]["profile"]),
         "HEADLINE": text(headline), "DECISION": text(detail), "COUNT": str(len(rows)),
-        "ATTEMPTED": str(len(attempted)), "PASS": str(sum(r["task"] == "pass" for r in attempted)),
+        "RATE": (f'{sum(r["task"] == "pass" for r in task_attempts)} <span class="denom">/ {len(task_attempts)}</span>'
+                 if task_attempts else "Planned"),
         "TOTAL": money(report._cost(attempted), "Unknown" if attempted else "Planned"),
+        "SCHEDULE": preparation_schedule(rows, preview_winner) if preview_winner else "",
+        "SELFCHECKS": verifier_section(self_checks),
+        "VERIFIERLINK": '<a href="#self-checks">Grader</a>' if self_checks is not None else "",
         "MODELS": model_matrix(grouped, mixed), "CASES": case_cards(rows),
         "FILTERS": "\n".join(filter_control(field, label, rows) for field, label in controls),
         "SESSIONS": "\n".join(session(r, mixed) for r in rows), "METHOD": method,

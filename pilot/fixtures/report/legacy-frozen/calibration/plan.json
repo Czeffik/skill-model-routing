@@ -1,0 +1,56 @@
+{
+  "config": {
+    "models": [
+      "fixture-alpha",
+      "fixture-beta"
+    ],
+    "repetitions": 1,
+    "effort": "low",
+    "prices": {
+      "basis": "Synthetic prices for report verification."
+    }
+  },
+  "manifest": {
+    "profile": "redis-core",
+    "revision": "fixture-revision"
+  },
+  "attempts": [
+    {
+      "id": "cal-01",
+      "phase": "calibration",
+      "arm": "direct",
+      "case": "fixture-keys",
+      "repeat": 1,
+      "group": "redis",
+      "expected_skill": "redis-core",
+      "model": "fixture-alpha",
+      "effort": "low",
+      "recommended": null,
+      "prompt": "How should we name the example key?",
+      "expectations": [
+        "Give an example.",
+        "Explain the naming choice."
+      ]
+    },
+    {
+      "id": "cal-02",
+      "phase": "calibration",
+      "arm": "direct",
+      "case": "fixture-keys",
+      "repeat": 1,
+      "group": "redis",
+      "expected_skill": "redis-core",
+      "model": "fixture-beta",
+      "effort": "low",
+      "recommended": null,
+      "prompt": "How should we name the example key?",
+      "expectations": [
+        "Give an example.",
+        "Explain the naming choice."
+      ]
+    }
+  ],
+  "recommendation": null,
+  "client_version": "fixture-client",
+  "signatures": {}
+}
