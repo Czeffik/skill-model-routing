@@ -44,12 +44,23 @@ A new Codex chat can run calibration from this checkout using the following inst
    python3 pilot/run.py evaluate --batch runs/redis-3x
    ```
 
-4. To spend on the displayed comparison, launch the 69 evaluation sessions. Grade `evaluation/eva-*/review.json` using the same procedure. In C, cite whether the meta-skill ran first, whether the parent checked the mapping when a target applied, including an empty lookup, and whether a dispatched child's result returned. Use `fallback_reason` for an observed bypass or limitation. Run the report at any point to see pending or unverified rows.
+4. To spend on the displayed comparison, launch the 69 evaluation sessions. Grade `evaluation/eva-*/review.json` using the same procedure. In C, cite whether the meta-skill ran first, whether the parent checked the mapping when a target applied, including an empty lookup, and whether a dispatched child's result returned. Use `fallback_reason` for an observed bypass or limitation.
 
    ```sh
    python3 pilot/run.py evaluate --batch runs/redis-3x --live
-   python3 pilot/run.py report --batch runs/redis-3x > runs/redis-3x/summary.md
    ```
+
+### Read a batch report
+
+Generate the interactive report as soon as a batch has a recorded plan, including when calibration ends without a recommendation. Pass the next batch's directory to the same command.
+
+```sh
+python3 pilot/report.py --batch runs/redis-3x
+```
+
+Open the printed path in a browser. The self-contained `summary.html` lets you compare configurations, filter sessions and inspect answers and their criterion-level evidence offline. Running the command again refreshes the report from saved results. For Markdown output on stdout, use `python3 pilot/run.py report --batch runs/redis-3x`.
+
+To include a retrospective interpretation, add `report-notes.json` in the batch directory with a JSON array of plain-text paragraphs. These appear under **Review notes**. The report computes grades, costs and the recommendation status from the original records.
 
 Repeating a live stage starts only previously unclaimed IDs. An interrupted or inconclusive attempt keeps its row. Children, corrections and internal retries belong to that same request. The count shown before launch covers top-level sessions. Model calls within a session can vary. The report gives each attempt’s USD, mean USD per attempt, total USD per arm, phase and batch, and USD per accepted task. It also shows cache hits, the share of cached input tokens, peak input tokens in a single model call and the hypothetical cost of the same traffic at full input prices.
 

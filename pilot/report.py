@@ -1,7 +1,9 @@
-"""Render physical Codex attempts, including failed and unverified requests."""
+"""Report recorded Codex attempts. Run this module to write a batch's offline HTML."""
 
 from collections import Counter, defaultdict
 from decimal import Decimal
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 TOKEN_FIELDS = ("uncached_input", "cached_input", "output")
@@ -274,3 +276,63 @@ def summary(rows):
         "give the cost of serving a request under each policy.",
         _table(["Phase", "Planned", "Attempted", "Total USD", "Fixed-traffic uncached USD"], stages),
     ]) + "\n"
+
+
+def write_html(batch):
+    """Render from the batch's saved plans and evidence, without launching a stage."""
+    # The runner imports summary() for its text previews. Import it only in the
+    # standalone report entry point so historical experiment signatures stay usable.
+    from run import collect, prompt, read
+    from html_report import render
+
+    batch = Path(batch).resolve()
+    stages = []
+    for phase in ('calibration', 'evaluation'):
+        stage = batch / phase
+        plan_file = stage / 'plan.json'
+        if not plan_file.is_file():
+            continue
+        plan = read(plan_file)
+        rows = collect(stage)
+        for row in rows:
+            path = stage / row['id']
+            answer = path / 'answer.txt'
+            review_file = path / 'review.json'
+            review = read(review_file) if review_file.is_file() else {}
+            if review.get('attempt_id') != row['id']:
+                review = {}
+            row['criteria'] = review.get('criteria', [])
+            if 'observations' in row:
+                routing = review.get('routing')
+                row['observations']['routing'] = routing if isinstance(routing, dict) else {}
+            row['answer'] = answer.read_text(encoding='utf-8') if answer.is_file() else None
+            row['message'] = prompt(row)
+        stages.append((plan, rows))
+    if not stages:
+        raise ValueError(f'No recorded plan in {batch}')
+
+    freeze_file = batch / 'recommendation.json'
+    frozen = read(freeze_file) if freeze_file.is_file() else None
+    notes_file = batch / 'report-notes.json'
+    notes = read(notes_file) if notes_file.is_file() else []
+    if not isinstance(notes, list) or not all(isinstance(note, str) for note in notes):
+        raise ValueError(f'{notes_file} must contain a JSON list of plain-text paragraphs')
+    document = render(batch.name, stages, frozen, notes=notes)
+    target = batch / 'summary.html'
+    with TemporaryDirectory(dir=batch) as scratch:
+        temporary = Path(scratch) / target.name
+        temporary.write_text(document, encoding='utf-8')
+        temporary.replace(target)
+    return target
+
+
+if __name__ == '__main__':
+    import argparse
+
+    parser = argparse.ArgumentParser(description='Write a self-contained HTML report from a recorded batch.')
+    parser.add_argument('--batch', required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        print(write_html(args.batch))
+    except (OSError, ValueError) as exc:
+        parser.exit(1, f'Report: {exc}\n')
