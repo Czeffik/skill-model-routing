@@ -17,7 +17,7 @@ ROUTER = "check-model-recommendations"
 
 
 def template(attempt, expectations):
-    return {
+    review = {
         "attempt_id": attempt["id"],
         "criteria": [
             {"criterion": criterion, "status": "unverified", "evidence": ""}
@@ -31,6 +31,14 @@ def template(attempt, expectations):
             "fallback_reason": {"value": None, "evidence": ""},
         },
     }
+    if 'artifact' in attempt:
+        del review['criteria']
+        review.update(batch_id=attempt['batch_id'], profile=attempt['profile'],
+                      grader_exposure={'value': None, 'evidence': ''})
+        if attempt['profile'] == 'test-driven-development' and attempt['group'] != 'control':
+            review['tdd'] = dict(thread_id=None, assertion='', behavior='', source='rollout',
+                                 red=None, change=None, green=None)
+    return review
 
 
 def _cited(record):
@@ -149,13 +157,21 @@ def _route(attempt, review, evidence):
     return "unknown" if None in checks else "hit"
 
 
-def verdict(attempt, expectations, review, evidence):
-    """Return task and route verdicts. A draft can contribute observable misses."""
-    if not isinstance(review, dict) or review.get("attempt_id") != attempt["id"]:
+def verdict(attempt, expectations, review, evidence, grade=None):
+    """Combine the bound functional record with independently cited routing evidence."""
+    if not isinstance(review, dict) or review.get('attempt_id') != attempt['id']:
         review = {}
-    routing = review.get("routing")
     evidence = evidence or {}
-    return (
-        _task(expectations, review, evidence),
-        _route(attempt, routing if isinstance(routing, dict) else {}, evidence),
-    )
+    if 'artifact' in attempt:
+        if (review.get('profile'), review.get('batch_id')) != (attempt['profile'], attempt['batch_id']):
+            review = {}
+        # The collector verifies file and grader hashes before passing this record.
+        keys = ('id', 'batch_id', 'profile', 'case')
+        bound = grade and all(grade.get(key) == attempt[key] for key in keys)
+        task = grade['verdict'] if bound else 'unverified'
+        if _observed(review, 'grader_exposure') is True:
+            task = 'unverified'
+    else:
+        task = _task(expectations, review, evidence)
+    routing = review.get('routing')
+    return task, _route(attempt, routing if isinstance(routing, dict) else {}, evidence)

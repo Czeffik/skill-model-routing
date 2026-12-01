@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import signal
 import sqlite3
 import subprocess
 import time
@@ -56,7 +57,7 @@ def _command(directory, workspace, model, effort, codex_home):
         entries = ["{path=" + json.dumps(path) + ",enabled=false}" for path in sorted(disabled)]
         settings.append("skills.config=[" + ",".join(entries) + "]")
     cmd = ["codex", "--no-daemon", "--ask-for-approval", "never", "exec", "--ignore-user-config",
-           "--ignore-rules", "--skip-git-repo-check", "--sandbox", "read-only", "--json",
+           "--ignore-rules", "--skip-git-repo-check", "--sandbox", "workspace-write", "--json",
            "--disable", "apps", "--disable", "plugins", "--disable", "hooks", "--disable", "memories",
            "--enable", "multi_agent_v2", "--model", model, "--cd", str(workspace),
            "--output-last-message", str(directory / "answer.txt")]
@@ -317,14 +318,34 @@ def run_codex(directory, workspace, prompt, model, effort, prices, client_versio
                   command=cmd)
     started = time.monotonic()
     result["started_utc"] = datetime.now(timezone.utc).isoformat()
+    interrupted = False
     try:
         with (directory / "trace.jsonl").open("x") as trace, (directory / "stderr.txt").open("x") as err:
-            completed = subprocess.run(cmd, input=prompt, text=True, cwd=workspace, env=env, stdout=trace,
-                                       stderr=err, timeout=600)
-            result["exit_code"] = completed.returncode
+            with subprocess.Popen(cmd, stdin=subprocess.PIPE, text=True, cwd=workspace, env=env, stdout=trace,
+                                  stderr=err, start_new_session=True) as proc:
+                try:
+                    proc.communicate(prompt, timeout=600)
+                except (KeyboardInterrupt, subprocess.TimeoutExpired):
+                    # Stop outstanding workspace writes before the launcher snapshots the project.
+                    try:
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    proc.wait()
+                    raise
+                result["exit_code"] = proc.returncode
+                result["completion"] = "completed" if proc.returncode == 0 else "participant-error"
+    except KeyboardInterrupt:
+        interrupted = True
+        result.update(completion="interrupted", client_error="Participant run interrupted")
+    except subprocess.TimeoutExpired as exc:
+        result.update(completion="participant-timeout", client_error=str(exc))
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
-        result["client_error"] = str(exc)
+        result.update(completion="infrastructure-error", client_error=str(exc))
     result["elapsed_seconds"] = round(time.monotonic() - started, 3)
     collect(directory, state / "state_5.sqlite", result, prices)
-    (directory / "evidence.json").write_text(json.dumps(result, indent=2) + "\n")
+    from grading import save
+    save(directory / "evidence.json", result)
+    if interrupted:
+        raise KeyboardInterrupt
     return result
