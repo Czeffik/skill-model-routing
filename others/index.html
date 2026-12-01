@@ -3,90 +3,151 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="An evidence guide to choosing a model for an agent skill, with measured successes, failures and the cost of delegation.">
-<title>How much model does a skill need? · Research notebook</title>
+<title>Which model should run a skill?</title>
+<meta name="description" content="Tessl’s 880 evaluations, the rules in Superpowers, and what it costs to hand a task to another model.">
 <style>
-:root{--ink:#1c302c;--soft:#445954;--accent:#006650;--amber:#9a4126;--line:#cbd2c8;--paper:#fbfaf4;--wash:#edf1e8;--white:#fffef9;--serif:'Baskervville','Iowan Old Style',Georgia,serif;--sans:'Instrument Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
-*{box-sizing:border-box}html{background:var(--paper);color:var(--ink);font:16px/1.53 var(--sans);scroll-behavior:auto}body{margin:0}a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.18em}a:hover{text-decoration-thickness:2px}button,input,select{font:inherit}button,select{cursor:pointer}button,input,select{color:var(--ink)}:focus-visible{outline:3px solid #d87c37;outline-offset:3px}h1,h2,h3,p{margin:0}h1,h2,h3{line-height:1.12;text-wrap:balance}h1,h2{font-family:var(--serif);font-weight:500;letter-spacing:-.043em}h3{font-size:1.15rem;font-weight:650}p+p{margin-top:.7rem}button{border:1px solid var(--line);border-radius:5px;background:var(--white)}button:hover{border-color:var(--accent)}a[hidden],[hidden]{display:none!important}.skip{position:absolute;left:1rem;top:-5rem;padding:.4rem;background:white}.skip:focus{top:.4rem;z-index:4}
-header{background:#163930;color:#f8faef}.mast{display:flex;align-items:center;justify-content:space-between;gap:1rem;max-width:1460px;margin:auto;padding:.9rem clamp(1.1rem,3.8vw,4rem);font-size:.84rem;letter-spacing:.015em}.brand{display:flex;align-items:center;gap:.7em;color:inherit;text-decoration:none;font-weight:650}.mark{width:24px;height:20px;display:inline-flex;align-items:center;gap:3px}.mark i{width:5px;background:#d6e0a9;border-radius:1px}.mark i:nth-child(1){height:8px}.mark i:nth-child(2){height:14px}.mark i:last-child{height:20px}.mast a:last-child{color:#f8faef}
-.layout{max-width:1460px;margin:auto;display:grid;grid-template-columns:clamp(245px,24vw,326px) minmax(0,1fr);column-gap:clamp(1.5rem,4vw,4.5rem);padding:clamp(1.4rem,3.4vw,3.5rem) clamp(1.1rem,3.8vw,4rem) 2rem}aside{align-self:start;position:sticky;top:1.5rem}.meta,.eyebrow,.metric-label{color:var(--soft);font:600 .72rem/1.4 var(--mono);letter-spacing:.065em;text-transform:uppercase}.meta{margin-bottom:.8rem}h1{font-size:clamp(2rem,3.15vw,3.1rem);max-width:10em}.date{font-size:.86rem;color:var(--soft);margin-top:.8rem}.route{list-style:none;padding:0;margin:1.8rem 0 1.1rem;border-top:1px solid var(--line)}.route li{margin:0;border-bottom:1px solid var(--line)}.route a{display:flex;gap:.8rem;align-items:center;padding:.7rem .45rem;text-decoration:none;color:var(--ink);border-left:3px solid transparent}.route a:hover{background:#f1f3eb}.route a[aria-current=step]{border-color:var(--accent);background:#e2ecdf;color:#174e3c;font-weight:650}.num{font:.73rem var(--mono);color:var(--soft);min-width:1.5rem}.browse{display:inline-flex;gap:.55rem;align-items:center;font-weight:600}.browse b{font: .72rem var(--mono);background:#e1e9db;color:var(--ink);padding:.16rem .4rem;border-radius:4px}
-main{min-width:0}article{scroll-margin:1rem}article+article{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--line)}h2[tabindex="-1"]:focus{outline:none}.enhanced article+article{margin:0;padding:0;border:0}.eyebrow{color:var(--accent);margin-bottom:.75rem}h2{font-size:clamp(2.4rem,4.45vw,4.25rem);max-width:17em}.intro{font-family:var(--serif);font-size:clamp(1.19rem,1.8vw,1.48rem);line-height:1.43;letter-spacing:-.012em;max-width:53em;margin-top:1rem}.panel{margin-top:1.35rem;padding:clamp(1rem,2.1vw,1.8rem);border:1px solid var(--line);background:var(--white);border-radius:10px}.panel h3{margin-bottom:.65rem}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.metric{background:var(--wash);padding:1rem 1.15rem;border-radius:7px}.metric b{display:block;font:500 clamp(1.8rem,3.35vw,3.2rem)/1.1 var(--serif);letter-spacing:-.035em;margin:.2rem 0}.metric small{font-size:.87rem;color:var(--soft)}.caption{font-size:.87rem;color:var(--soft);margin-top:.8rem}.references{margin-top:1.1rem;font-size:.86rem;display:flex;gap:.45rem 1.2rem;flex-wrap:wrap}.textblock{margin-top:1.15rem;max-width:65em}.controls{margin:.65rem 0 1rem;display:flex;gap:.4rem;flex-wrap:wrap}.controls button{font-size:.88rem;padding:.43rem .8rem}.controls button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:white}.tablewrap{width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:.92rem;font-variant-numeric:tabular-nums}th,td{text-align:left;vertical-align:top;padding:.62rem .5rem;border-bottom:1px solid var(--line)}th{font-size:.78rem;color:var(--soft);font-weight:650}tbody tr:last-child td{border-bottom:0}td:first-child,th:first-child{padding-left:0}caption{text-align:left;font-weight:650;margin-bottom:.6em}.callout{border-left:3px solid var(--accent);padding:.1rem 0 .1rem .85rem;margin-top:1rem}.callout.warn{border-color:var(--amber)}.note{color:var(--soft)}.rail{display:flex;flex-direction:column;gap:.85rem;margin:.75rem 0}.railrow{display:grid;grid-template-columns:minmax(5rem,7rem) minmax(3rem,1fr) max-content;gap:.8rem;align-items:center;font-size:.91rem}.railrow strong{font-family:var(--mono);font-size:.9em}.railrow .track{height:12px;border-radius:3px;background:#e6ebe2;overflow:hidden}.track span{height:100%;background:#167054;display:block;border-radius:3px}.railrow+.railrow .track span{background:#848f7c}.pairs{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1.1rem}.pairs section{border-top:2px solid var(--line);padding:.8rem 0}.pairs h3{margin-bottom:.45rem}.compare-route{margin-top:.7rem;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}.compare-route>div{background:var(--wash);border-radius:5px;padding:.85rem}.compare-route b{display:block;color:var(--accent);font-size:.9rem}.compare-route p{font-size:.9rem;margin-top:.35rem}
-.pager{display:none}.enhanced .pager{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--line)}.pager a{text-decoration:none;font-weight:600;font-size:.92rem}.pager a:last-child{background:var(--ink);border-radius:5px;color:white;padding:.64rem .92rem}.pager span{font-size:.8rem;color:var(--soft)}.library-tools{display:none}.enhanced .library-tools{display:flex;flex-wrap:wrap;gap:.7rem;align-items:end;margin:1.3rem 0 .7rem}.library-tools label{font-size:.8rem;font-weight:650;flex:1 1 11rem}.library-tools input,.library-tools select{display:block;width:100%;margin-top:.25rem;background:var(--white);border:1px solid #869a90;border-radius:5px;padding:.52rem}.library-tools button{padding:.49rem .75rem}.status{font-size:.86rem;color:var(--soft);margin:.65rem 0}.record{border-top:1px solid var(--line);padding:.1rem 0;scroll-margin:.75rem}.record>summary{cursor:pointer;padding:.85rem 0;line-height:1.35;font-weight:620}.record>summary:hover{color:var(--accent)}.record[open]>summary{color:var(--accent)}.record .sourcebody{padding:.35rem 0 1rem;overflow-wrap:anywhere}.sourcebody ul{padding-left:1.3rem}.sourcebody li+li{margin-top:.5rem}.sourcebody p,.sourcebody li{font-size:.93rem}.sourcebody table{font-size:.85rem}.sourcebody .tablewrap{margin:1rem 0}.sourcebody pre{border-radius:5px;background:var(--wash);padding:1rem;overflow:auto;max-width:100%}.sourcebody code{font: .9em var(--mono)}.sourcebody details summary{cursor:pointer}.sourcebody details{margin:.7rem 0}.notebooks{font-size:.87rem;margin-top:.9rem}.nojs{margin-top:1rem;padding:.55rem;background:var(--wash)}.enhance-only{display:none}.enhanced .enhance-only{display:flex}.enhanced .no-js-only{display:none}footer{max-width:1460px;margin:auto;padding:.8rem clamp(1.1rem,3.8vw,4rem) 2rem;color:var(--soft);font-size:.78rem}
-@media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr);padding-top:1.4rem}aside{position:static;border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:1.4rem}h1{max-width:100%;font-size:2rem}.meta{display:none}.date{margin-top:.3rem}.route{display:flex;gap:.35rem;flex-wrap:wrap;border:0;margin:.8rem 0}.route li{border:0}.route a{border:1px solid var(--line);border-radius:5px;padding:.3rem .55rem;font-size:.82rem}.num{display:none}.browse{font-size:.88rem}h2{font-size:clamp(2.25rem,6.6vw,3.6rem)}}
-@media(max-width:530px){.layout{padding-left:1rem;padding-right:1rem}.mast{font-size:.78rem}.panel{padding:.85rem}.pairs,.compare-route{grid-template-columns:minmax(0,1fr);gap:.45rem}.metrics{gap:.5rem}.metric{padding:.7rem}.metric-label{font-size:.66rem}.metric b{font-size:2rem}.railrow{grid-template-columns:4.2rem 1fr auto;gap:.45rem}table{font-size:.82rem}th,td{padding:.48rem .3rem}.intro{font-size:1.19rem}.route a{font-size:.78rem}.pager span{display:none}}
-@media print{header,aside,.pager,.library-tools,.controls,footer,.skip,.nojs{display:none!important}.layout{display:block;padding:0}article[hidden],.record[hidden]{display:block!important}article{break-before:page}article:first-child{break-before:auto}.panel,.metric{break-inside:avoid}.record{break-inside:auto}h2{font-size:2.1rem}.no-js-only{display:block!important}.enhance-only{display:none!important}a{color:inherit}}
+:root {
+  color-scheme: light;
+  --paper: #fcfbf7;
+  --ink: #20302b;
+  --muted: #50635a;
+  --green: #08634c;
+  --line: #cbd4ca;
+  --tint: #eaf1e9;
+  --serif: 'Baskervville', 'Iowan Old Style', Georgia, serif;
+  --sans: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.55 var(--sans) }
+.page { width: min(100% - 2.5rem, 52rem); margin-inline: auto }
+header { border-bottom: 1px solid var(--line) }
+header .page { display: flex; justify-content: space-between; gap: 1rem; padding-block: .8rem; font-size: .88rem }
+header strong { letter-spacing: .01em }
+a { color: var(--green); text-underline-offset: .17em }
+a:hover { text-decoration-thickness: 2px }
+:focus-visible { outline: 3px solid #b65b32; outline-offset: 3px }
+.skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(100%) }
+h1,h2 { font-family: var(--serif); font-weight: 500; line-height: 1.07; letter-spacing: -.037em; text-wrap: balance; margin: 0 }
+h1 { font-size: clamp(2.6rem,6.6vw,4.4rem); margin: .25rem 0 1.15rem }
+h2 { font-size: clamp(1.95rem,4.5vw,2.9rem); margin-bottom: .75rem }
+h3 { font: 650 1.06rem/1.35 var(--sans); margin: 1rem 0 .25rem }
+p { margin: .55rem 0 }
+nav { display: flex; flex-wrap: wrap; gap: .3rem 1.35rem; font-size: .94rem }
+section, details[id], h3[id] { scroll-margin-block-start: 1rem }
+section { border-top: 1px solid var(--line); padding-block: clamp(1.35rem,3.8vw,2.15rem) }
+.intro { padding: clamp(1.55rem,4vw,2.8rem) 0 1.25rem }
+.kicker, .date { color: var(--muted); font-size: .82rem }
+.kicker { margin: 0 0 .4rem; font-weight: 650; color: var(--green) }
+.lead { font: 1.17rem/1.45 var(--sans); max-width: 46rem }
+.tablewrap { max-width: 100%; overflow-x: auto; margin: .8rem 0 }
+table { width: 100%; border-collapse: collapse; font-size: .96rem; font-variant-numeric: tabular-nums }
+th,td { border-bottom: 1px solid var(--line); padding: .48rem .6rem; text-align: left; vertical-align: top }
+th { color: var(--muted); font-size: .84em; font-weight: 640 }
+th:first-child,td:first-child { padding-left: 0 }
+.compact :is(th,td):not(:first-child) { text-align: right }
+caption { text-align: left; font-weight: 600; font-size: .88rem; padding-block-end: .1rem }
+.note, .links, .status, footer { font-size: .88rem; color: var(--muted) }
+.links { display: flex; flex-wrap: wrap; gap: .3rem 1.1rem; margin-top: .8rem }
+.handoff { border-left: 3px solid #83a490; padding: 0 .85rem; margin: 1.15rem 0 .4rem }
+.handoff h3 { margin-top: 0 }
+button, select, input { font: inherit; color: var(--ink); border: 1px solid #89998e; border-radius: .3rem; padding: .42rem .65rem; background: white }
+button, select, summary { cursor: pointer }
+.switch,.filters { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; font-size: .88rem; margin: .75rem 0 }
+.switch button[aria-pressed=true] { background: var(--green); border-color: var(--green); color: white }
+.filters label { flex: 1 1 11rem; font-size: .86rem; font-weight: 600 }
+.filters input,.filters select { display: block; width: 100%; margin-top: .2rem; font-weight: 400 }
+[hidden] { display: none !important }
+#library { border-top: 1px solid var(--line); padding: 1.15rem 0 .7rem }
+#library > summary { font: 500 clamp(1.7rem,4vw,2.3rem)/1.4 var(--serif) }
+summary:hover { color: var(--green) }
+.record { border-top: 1px solid var(--line); padding: .6rem 0 }
+.record > summary { font-weight: 620 }
+.record[open] > summary { color: var(--green) }
+.sourcebody { overflow-wrap: anywhere; font-size: .93rem }
+.sourcebody li + li { margin-top: .45rem }
+.sourcebody .metric-label { font-size: .78rem; font-weight: 600; color: var(--muted) }
+.sourcebody pre { overflow: auto; padding: .75rem; background: var(--tint) }
+code { font: .9em 'IBM Plex Mono',ui-monospace,Menlo,monospace }
+footer { padding: 1rem 0 2.2rem }
+@media (max-width: 520px) {
+  .page { width: calc(100% - 2rem) }
+  nav { gap: .35rem 1rem; font-size: .85rem }
+  .lead { font-size: 1.02rem }
+  th,td { padding: .42rem .3rem }
+  table { font-size: .84rem }
+}
+@media print {
+  header, nav, .switch, .filters, .skip { display:none !important }
+  .page { width:100% }
+  section { break-inside:avoid }
+  a { color:inherit }
+}
 </style>
 </head>
 <body>
-<a class="skip" href="#content">Skip to findings</a>
-<header><div class="mast"><a class="brand" href="#recommend"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Skill model routing</a><a href="README.md">Markdown edition</a></div></header>
-<div class="layout">
-<aside aria-label="Walkthrough navigation">
-<p class="meta">Research notebook</p><h1>How much model does a skill need?</h1><p class="date">1 December 2026</p>
-<nav aria-label="Chapters"><ol class="route">
-<li><a href="#recommend"><span class="num">01</span>Recommend a tier</a></li>
-<li><a href="#delegate"><span class="num">02</span>Price the handoff</a></li>
-<li><a href="#verify"><span class="num">03</span>Compare accepted work</a></li>
-<li><a href="#failure"><span class="num">04</span>Find the failure point</a></li>
-<li><a href="#alternative"><span class="num">05</span>Compare routing policies</a></li>
-<li><a href="#pilot"><span class="num">06</span>Read the pilot design</a></li>
-</ol><a class="browse" href="#library">Browse the evidence <b>50</b></a></nav>
-<noscript><p class="nojs">All chapters and source notes are available below.</p></noscript>
-</aside>
-<main id="content" tabindex="-1">
-<article id="recommend">
-<p class="eyebrow">01 / 06 &nbsp;·&nbsp; Skilldrop</p>
-<h2>A recommendation can live with the skill.</h2>
-<p class="intro">Skilldrop started with an author's choice of tier, ran the same skills across models, then changed 31 assignments. The chosen tier travels with the skill in its manifest.</p>
-<div class="panel"><h3>What one cover letter cost</h3><p>Mean generation cost per run with the <code>cover-letter</code> skill, at the benchmark's token prices.</p>
-<div class="rail"><div class="railrow"><span>Haiku 5.5</span><div class="track"><span style="width:3.802%"></span></div><strong>$0.0062</strong></div><div class="railrow"><span>Opus 5.5</span><div class="track"><span style="width:100%"></span></div><strong>$0.1637</strong></div></div>
-<p class="caption">Both models met 100% of judged criteria on the same two held-out prompts. Haiku's mean generation cost was 96.2% lower in this trial. Judging was accounted for separately.</p></div>
-<p class="textblock">The direction can reverse by skill. On the second trial for <code>md-to-docx</code>, Haiku met 79% of criteria and Opus met 93%. Skilldrop promoted it to the heavy tier.</p>
-<div class="references"><a href="#source-skilldrop-calibration">Inspect the calibration evidence</a><a href="https://github.com/sananthanarayan/skilldrop/blob/183ce6290b8048183371e6d28d37e5393b35dfa3/docs/rfcs/0073-tiers-from-two-trials.md">Tier-setting RFC ↗</a></div>
-</article>
-<article id="delegate">
-<p class="eyebrow">02 / 06 &nbsp;·&nbsp; Skilldrop</p><h2>The handoff has its own cost.</h2>
-<p class="intro">Skilldrop also tried a light dispatcher that chose a tier and ran the skill in a child. Nine script-free skills, with two trials each, gave 18 pairs to compare against running directly on Sonnet.</p>
-<div class="panel"><h3>Direct versus delegated execution</h3><div class="tablewrap"><table><thead><tr><th>Path</th><th>Total generation cost</th><th>Mean time</th></tr></thead><tbody><tr><td>Direct Sonnet 5.5</td><td>$1.67</td><td>37 s</td></tr><tr><td>Dispatcher and child</td><td>$2.87</td><td>82 s</td></tr></tbody></table></div><p class="callout">Two blind model judges each preferred the direct answer in 17 of 18 pairs. They disagreed about the one exception.</p></div>
-<p class="textblock">The project removed the dispatcher and kept the tier lookup. Answer preference was the endpoint. The experiment leaves open how often two routes would produce an artifact that passes the same tests.</p>
-<div class="references"><a href="#source-skilldrop">Read the paired comparison</a><a href="#source-opencode-plugin">Inspect a plugin that dispatches from skill metadata</a><a href="https://github.com/sananthanarayan/skilldrop/blob/183ce6290b8048183371e6d28d37e5393b35dfa3/docs/benchmarks/model-router-2026-11-29.json">18 source records ↗</a></div>
-</article>
-<article id="verify">
-<p class="eyebrow">03 / 06 &nbsp;·&nbsp; Veliora</p><h2>Which tasks actually passed?</h2>
-<p class="intro">Two Claude models used the same release procedure on the same six tasks, five times each. Every run passed every repository check. Haiku's estimated cost per accepted release was 91.67% lower.</p>
-<div class="panel"><h3>Recompute the comparison by workload</h3>
-<div class="controls enhance-only" role="group" aria-label="Choose Veliora workload"><button type="button" aria-pressed="true" data-workload="release">Release only</button><button type="button" aria-pressed="false" data-workload="all">Release + migration</button></div>
-<div class="tablewrap"><table><caption id="v-caption">Six release tasks · five repeats each</caption><thead><tr><th>Model</th><th>Passed</th><th>Total USD</th><th>USD / pass</th><th>Median time</th></tr></thead><tbody id="v-rows"><tr><td>Haiku 5.5</td><td>30/30</td><td>$0.11393</td><td>$0.00380</td><td>12.50 s</td></tr><tr><td>Sonnet 5.5</td><td>30/30</td><td>$1.36708</td><td>$0.04557</td><td>10.40 s</td></tr></tbody></table></div>
-<p class="caption" id="v-note" aria-live="polite">All 60 runs in this release comparison record a release skill call. Prices include cache usage. The lower-cost model took longer at the median.</p></div>
-<p class="textblock">Across all 12 release and migration tasks, Haiku passed 58/60 and Sonnet passed 60/60 with the corresponding comprehensive skills. The records come from one synthetic repository. The per-pass calculation includes the cost of failed attempts.</p>
-<div class="references"><a href="#source-veliora">Read the method and reproduce the totals</a><a href="https://raw.githubusercontent.com/Veliora-pte-ltd/agent-skills-paired-test/ee9d8d520ee98f5f03b73548e85f811646cf9cdd/results/main.jsonl">Pinned run records ↗</a></div>
-</article>
-<article id="failure">
-<p class="eyebrow">04 / 06 &nbsp;·&nbsp; Skill Transfer and Tessl</p><h2>The same instructions can help one model and hurt another.</h2>
-<p class="intro">Skill Transfer evaluated original skills on a 70-case OfficeQA test split. Supplying the same guidance moved the two models in opposite directions.</p>
-<div class="panel"><h3>OfficeQA test accuracy</h3><div class="tablewrap"><table><thead><tr><th>Executor</th><th>Without skills</th><th>Original skills</th><th>Change</th></tr></thead><tbody><tr><td>GPT-5.4</td><td>52.9%</td><td>57.1%</td><td>+4.2 pp</td></tr><tr><td>GPT-4.1-mini</td><td>17.1%</td><td>8.6%</td><td>−8.5 pp</td></tr></tbody></table></div><p class="caption">Differences use the rounded source percentages. An adapted skill brought the mini model back to 18.6%. Adaptation changes the material being evaluated.</p></div>
-<p class="textblock">Tessl supplies a separate economic counterexample. Tessl reports 156 turns for one lower-priced reviewer versus 42 for the baseline to complete a review. Its reported cost per review was 2.8× baseline, and its cost per independently graded major or critical finding was 5.0×. The endpoint was a finding on ten selected PRs.</p>
-<div class="references"><a href="#source-skill-transfer">Inspect the model-by-skill study</a><a href="#source-tessl-review">Inspect the review economics</a><a href="https://arxiv.org/pdf/2611.18624v1#page=8">OfficeQA table ↗</a></div>
-</article>
-<article id="alternative">
-<p class="eyebrow">05 / 06 &nbsp;·&nbsp; TwinRouterBench</p><h2>Compare routers on a whole coding issue.</h2>
-<p class="intro">A router can choose a model at every agent step. TwinRouterBench ran that policy through to a tested patch on a fixed list of 100 SWE-bench Verified issues.</p>
-<div class="panel"><h3>Resolution and API spend on the live track</h3><div class="tablewrap"><table><thead><tr><th>Policy</th><th>Issues resolved</th><th>API spend</th><th>USD / resolution¹</th></tr></thead><tbody><tr><td>Opus 4.6 without routing</td><td>74/100</td><td>$54.73</td><td>$0.74</td></tr><tr><td>Trained UncommonRoute</td><td>75/100</td><td>$25.66</td><td>$0.34</td></tr><tr><td>Rule-based UncommonRoute</td><td>73/100</td><td>$172.56</td><td>$2.36</td></tr></tbody></table></div><p class="caption">¹ Total API spend divided by resolved issues, calculated here. The paper's separate leaderboard penalty is excluded. The list consisted of 82 Django and 18 Astropy issues.</p></div>
-<p class="textblock">The trained policy cut spend by 53.1% against the fixed model on this sample. The rule-based variant spent over three times as much as the fixed model. Similar solve counts leave the overlap between solved issues unknown in this table.</p>
-<div class="references"><a href="#source-twinrouterbench">Read the static and live evidence</a><a href="#source-timeout-cascade">Compare a simulated timeout cascade</a><a href="https://arxiv.org/html/2605.18859v5#S6.SS2">Table 3 ↗</a></div>
-</article>
-<article id="pilot">
-<p class="eyebrow">06 / 06 &nbsp;·&nbsp; This repository</p><h2>Test the recommendation and the handoff separately.</h2>
-<p class="intro">The open question here is whether a frozen recommendation can lower the cost per accepted coding request when the starting model differs. The protocol gives the same held-out requests to each starting model.</p>
-<div class="panel"><h3>Three paths through the same task</h3><div class="compare-route"><div><b>Direct</b><p>The target skill executes on the assigned starting model, including the recommended model as a baseline.</p></div><div><b>Router, empty map</b><p>The same router does a lookup. It finds no mapping and the task stays on the current model.</p></div><div><b>Router, frozen map</b><p>A matching start stays local. A different start is expected to hand the task to the recommended worker.</p></div></div><p class="caption">These are planned paths in the protocol. A request can bypass its expected path. Determining who worked requires a trace.</p></div>
-<div class="pairs"><section><h3>What counts as success?</h3><p>Grade the captured deliverable offline. Record the observed route and, for the Python profile, the order of the TDD steps independently.</p></section><section><h3>What counts as cost?</h3><p>Sum usage from parents and children, including failed attempts. Divide by passes. Missing usage or zero passes leaves cost per accepted request unknown.</p></section></div>
-<div class="references"><a href="#source-pilot-upstreams">See model choices in both pilot upstreams</a><a href="../PROTOCOL.md">Read the experiment protocol</a><a href="README.md">Read the search and inclusion method</a></div>
-</article>
-<article id="library">
-<p class="eyebrow">Research sources</p><h2>Evidence library</h2><p class="intro">Search the notebooks by project, model, method or finding. Expand an entry for the evidence and its primary sources.</p>
-<div class="library-tools"><label>Search<input type="search" id="search" placeholder="Skilldrop, retries, cost per pass…" autocomplete="off"></label>
-<label>Notebook<select id="topic"><option value="">All notebooks</option><option value="skill-and-agent-routing">Skill and agent implementations</option><option value="skill-outcomes">Model × skill outcomes</option><option value="field-implementations">Field implementations</option><option value="routing-research">Routing research</option></select></label><button type="button" id="clear">Clear filters</button></div>
-<p class="status" id="status" aria-live="polite">50 evidence sections in four notebooks.</p>
+<a class="skip" href="#tessl">Skip to Tessl’s results</a>
+<header><div class="page"><strong>Skill model routing</strong><a href="README.md">Markdown edition</a></div></header>
+<main class="page">
+<div class="intro">
+<p class="date"><time datetime="2026-12-01">1 December 2026</time></p>
+<h1>Which model should run a skill?</h1>
+<nav aria-label="Contents">
+<a href="#tessl">Tessl’s 880 evals</a><a href="#projects">Superpowers &amp; other routers</a><a href="#verify">Passes and failures</a><a href="#recommend">Skilldrop’s tier list</a><a href="#library">Sources</a>
+</nav>
+</div>
+
+<section id="tessl">
+<p class="kicker">Tessl · 11 Node.js skills · 880 evaluations</p>
+<h2>Sonnet cost 31¢ a run. Opus cost $1.</h2>
+<p class="lead">Tessl ran the same Node.js tasks with and without the relevant skill. Its rubric scored how closely each answer followed the skill’s instructions.</p>
+<div class="tablewrap"><table class="compact"><caption>Average scores and cost per run</caption>
+<thead><tr><th>Model</th><th>Without skill</th><th>With skill</th><th>Cost with skill</th></tr></thead>
+<tbody><tr><td>Haiku 4.5</td><td>61.2%</td><td>84.3%</td><td>$0.12</td></tr>
+<tr><td>Sonnet 4.6</td><td>75.6%</td><td>93.3%</td><td>$0.31</td></tr>
+<tr><td>Opus 4.7</td><td>80.5%</td><td>94.5%</td><td>$1.00</td></tr></tbody></table></div>
+<p class="note">Sonnet cost 69% less per run and finished 1.2 points behind Opus.</p>
+<div class="links"><a href="https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47">Anthropic, OpenAI, or Cursor model for your agent skills? ↗</a><a href="#source-tessl">Full table, including OpenAI and Cursor</a></div>
+</section>
+
+<section id="projects">
+<p class="kicker">Open-source projects</p>
+<h2>Who picks the worker?</h2>
+<h3>Superpowers</h3>
+<p>Its development skill gives a small, single-file fix to the cheapest model. For a change described in prose, the skill calls for at least a mid-tier model. It reserves the strongest model for architecture. These rules ship in a project with over 330,000 GitHub stars.</p>
+<div class="links"><a href="https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/SKILL.md#model-selection">Read the skill’s model selection rules ↗</a></div>
+<h3>Oh My OpenAgent</h3>
+<p>The coordinator picks a category and names the skills the worker needs. A small edit can go to <code>quick</code>. A hard reasoning task can go to <code>ultrabrain</code>. Each category has a model and an effort setting.</p>
+<div class="links"><a href="https://github.com/code-yeongyu/oh-my-openagent/blob/ef823def6b4420a50280d28f2ef55a4f3cda0d2c/packages/omo-opencode/src/tools/delegate-task/openai-categories.ts">Category defaults in code ↗</a><a href="#source-claude-code-router">Claude Code Router’s model menu</a></div>
+<p class="note">Neither project publishes a cost comparison alongside these settings. Anthropic describes the same idea in <a href="https://www.anthropic.com/research/building-effective-agents"><i>Building effective agents</i></a>.</p>
+</section>
+
+<section id="verify">
+<p class="kicker">Veliora · release and migration tasks</p>
+<h2>Both models passed all six release tasks.</h2>
+<p>Veliora ran each task five times in a test repository. Haiku and Sonnet used the same release skill. At the study’s prices, Haiku cost about one twelfth as much per pass.</p>
+<div class="switch" role="group" aria-label="Tasks to compare" hidden><button type="button" aria-pressed="true" data-workload="release">Release only</button><button type="button" aria-pressed="false" data-workload="all">Include migrations</button></div>
+<div class="tablewrap"><table class="compact"><caption id="v-caption">Six release tasks · five runs each</caption><thead><tr><th>Model</th><th>Runs passed</th><th>Total cost</th><th>Cost per pass</th></tr></thead><tbody id="v-rows"><tr><td>Haiku 5.5</td><td>30/30</td><td>$0.11393</td><td>$0.00380</td></tr><tr><td>Sonnet 5.5</td><td>30/30</td><td>$1.36708</td><td>$0.04557</td></tr></tbody></table></div>
+<p id="v-note" class="note" aria-live="polite">With six migration tasks added, Haiku passed 58/60 runs. Sonnet passed 60/60.</p>
+<div class="handoff"><h3 id="failure">On OfficeQA, the smaller model lost ground.</h3>
+<p>In a separate study of 70 questions, the original skills raised GPT-5.4’s accuracy from 52.9% to 57.1%. GPT-4.1-mini fell from 17.1% to 8.6% with those same skills.</p></div>
+<div class="links"><a href="#source-veliora">Veliora’s records and calculation</a><a href="https://arxiv.org/pdf/2611.18624v1#page=8">OfficeQA results, Table 3 ↗</a><a href="#source-tessl-review">Tessl’s follow-up on the cost of code review</a></div>
+</section>
+
+<section id="recommend">
+<p class="kicker">Skilldrop · per-skill recommendations</p>
+<h2>Skilldrop kept the tier list and dropped the dispatcher.</h2>
+<p>Two rounds of evaluations changed 31 skill assignments. On two cover-letter prompts, Haiku and Opus both met every graded criterion. Haiku cost about $0.006 per run. Opus cost $0.164. For <code>md-to-docx</code>, Opus scored higher in both rounds. That skill moved up to the heavy tier.</p>
+<div class="handoff"><h3 id="delegate">Sending the work to another agent cost extra.</h3>
+<p>In a separate test, 18 direct runs on Sonnet cost $1.67 in total. Running through the dispatcher cost $2.87. Two judges each preferred the direct answer in 17 of the 18 pairs.</p></div>
+<div class="links"><a href="#source-skilldrop-calibration">Results by skill</a><a href="#source-skilldrop">The 18 handoffs</a></div>
+<p id="pilot" class="note">Our pilot tests the two decisions separately. It scores the delivered code and counts what both the parent and worker spent. <a href="../PROTOCOL.md">Pilot protocol</a></p>
+</section>
+
+<details id="library">
+<summary>Sources and data <small>(53 entries)</small></summary>
+<div class="filters" hidden><label>Search<input type="search" id="search" placeholder="Project, model or result" autocomplete="off"></label>
+<label>Notebook<select id="topic"><option value="">All four notebooks</option><option value="skill-and-agent-routing">Skill and agent implementations</option><option value="skill-outcomes">Model × skill outcomes</option><option value="field-implementations">Field implementations</option><option value="routing-research">Routing research</option></select></label><button type="button" id="clear">Clear</button></div>
+<p class="status" id="status" aria-live="polite"></p>
 <div id="records"><details id="source-skilldrop-calibration" class="record" data-topic="skill-and-agent-routing"><summary>Skilldrop measured the same skills on different models</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
 <p>The October 18 Claude CLI benchmark has 224 held-out evaluations across 97 skills per model. The table shows two examples in which Haiku 5.5 and Opus 5.5 each met every scored criterion. Both skills ship scripts. Each model saw two evaluations per listed skill in this trial. The dollar figures are the mean reported generation cost per run with the skill installed, at token list prices. The authors account for judging separately. The percentage is calculated as one minus Haiku cost divided by Opus cost. <a href="https://github.com/sananthanarayan/skilldrop/blob/183ce6290b8048183371e6d28d37e5393b35dfa3/docs/benchmarks/tiers.json">Per-skill rows and trial metadata</a> · <a href="https://github.com/sananthanarayan/skilldrop/blob/183ce6290b8048183371e6d28d37e5393b35dfa3/run_bench.py">Benchmark implementation and cost aggregation</a></p>
 <div class="tablewrap"><table><thead><tr><th>Skill</th><th>Checks met, Haiku / Opus</th><th>Haiku per run</th><th>Opus per run</th><th>Lower cost with Haiku</th></tr></thead><tbody><tr><td><code>cover-letter</code></td><td>100% / 100%</td><td>$0.006224</td><td>$0.163721</td><td>96.2%</td></tr><tr><td><code>resume-tailor</code></td><td>100% / 100%</td><td>$0.006107</td><td>$0.139881</td><td>95.6%</td></tr></tbody></table></div>
@@ -124,10 +185,14 @@ main{min-width:0}article{scroll-margin:1rem}article+article{margin-top:3rem;padd
 <details id="source-task-routers" class="record" data-topic="skill-and-agent-routing"><summary>Task routers with different decision points</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
 <div class="tablewrap"><table><thead><tr><th>Implementation</th><th>Decision and evidence</th><th>Relevance and limit</th></tr></thead><tbody><tr><td><code>anmol26rajput/agent-model-router</code></td><td>A skill classifies work, keeps very small edits local and delegates bounded work. The author reports $2.47 for a Sonnet-led routed session versus $2.70 for an Opus-only session over the same 15 requests in a sample project. Light tasks stayed on the parent.</td><td>Both the starting model and the routing policy changed. The 15 routing decisions matched the author's rules. An independent functional comparison is missing. <a href="https://github.com/anmol26rajput/agent-model-router/blob/6ab47049b17f122e683a1cdbe94cbbb349c375ac/skill/SKILL.md">Implementation</a> · <a href="https://github.com/anmol26rajput/agent-model-router/blob/6ab47049b17f122e683a1cdbe94cbbb349c375ac/README.md#real-numbers">Reported trial</a></td></tr><tr><td><code>hussi9/skill-router</code></td><td>A Claude Code hook classifies the child’s own prompt. It can write <code>updatedInput.model</code> for light or standard work when the caller supplied no explicit model. Its dispatch decision is separate from selecting which skill to load.</td><td>An implementation of model selection at launch, with the original call’s explicit override preserved. Quality and savings require outcome data. <a href="https://github.com/hussi9/skill-router/blob/f82714c0e11eae96303df977dfdfc6cb4776d19c/scripts/task_brief.py">Hook code</a></td></tr><tr><td><code>strikeout/model-router</code></td><td>A skill gives an orchestrator a rubric and model-pinned worker definitions. A separate deterministic Python classifier considers properties including scope and prior failures.</td><td>Compares a model's judgment with a rule-based recommendation. The rules and example routes alone do not measure costs. <a href="https://github.com/strikeout/model-router/blob/7288344e8b0eb0e088b45374c1b76ac0169ac19a/SKILL.md">Routing skill</a> · <a href="https://github.com/strikeout/model-router/blob/7288344e8b0eb0e088b45374c1b76ac0169ac19a/scripts/route.py">Classifier</a></td></tr><tr><td><code>NathalieChouLab/model-router-claude</code></td><td>Profiles assign both model and effort to agent roles. A checkpoint such as failed verification can change the next worker or effort level.</td><td>A role or phase can be the unit of assignment even when the user has made one request. The profiles are policy choices. <a href="https://github.com/NathalieChouLab/model-router-claude/blob/928de4a41d672b5c82554c018964260c5b1f0823/README.md">Profiles and role descriptions</a> · <a href="https://github.com/NathalieChouLab/model-router-claude/blob/928de4a41d672b5c82554c018964260c5b1f0823/skills/model-router/SKILL.md">Checkpoint policy</a></td></tr><tr><td>Venice AI’s <code>venice-text-routing</code></td><td>The provider publishes a router skill that can keep work local, filters candidates by required capabilities, input size and privacy, then ranks eligible models by price.</td><td>A cross-model eligibility rule can prevent assignments to workers that lack a required tool or modality. The specification supplies no paired quality results. <a href="https://github.com/veniceai/skills/blob/8c2c26b101fb1f366fd5e1b20241cf277c05bb2a/skills/venice-text-routing/SKILL.md">Provider’s skill</a></td></tr><tr><td><code>zscole/model-hierarchy-skill</code></td><td>An OpenClaw skill maps routine work, work requiring specialized capabilities and difficult reasoning to different tiers, with guidance for spawning workers and requesting an upgrade.</td><td>Another implementation of a natural-language delegation policy. Its illustrative savings scenario has no task records or grading protocol in the cited file. <a href="https://github.com/zscole/model-hierarchy-skill/blob/9095f8303847a60de9f564659e561f3f6fd0cdc4/SKILL.md">Routing skill</a></td></tr></tbody></table></div>
 <p class="notebooks"><a href="skill-and-agent-routing.md#task-routers">Open this entry in Markdown</a></p></div></details>
-<details id="source-pilot-upstreams" class="record" data-topic="skill-and-agent-routing"><summary>Both pilot upstreams already express model choices elsewhere</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
+<details id="source-pilot-upstreams" class="record" data-topic="skill-and-agent-routing"><summary>Superpowers picks a model for each worker</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
+<p>GitHub showed over 330,000 stars for Superpowers on 1 December 2026. Its <code>subagent-driven-development</code> skill already contains a section on model selection. <a href="https://github.com/obra/superpowers">Superpowers repository</a></p>
 <p>In the exact Superpowers revision used for the Python pilot, the separate <code>subagent-driven-development</code> skill tells a coordinator to select a model explicitly for each worker. Mechanical single-file fixes can use the cheapest tier, prose-specified implementation has a mid-tier floor, and architecture gets the most capable model. Its review loop can escalate a worker after repeated fixes. These are instructions for routing tasks inside a development workflow. The pinned <code>test-driven-development</code> skill used in the pilot is a different file. <a href="https://github.com/obra/superpowers/blob/22f0b463e7a5e579904dd6211a520321035526f7/skills/subagent-driven-development/SKILL.md#model-selection">Upstream routing skill at the pilot revision</a></p>
 <p>At the TypeScript pilot’s upstream revision, the same JavaScript/TypeScript plugin includes a specialist agent, <code>typescript-pro</code>, whose frontmatter specifies <code>model: opus</code>. The declaration belongs to the agent. Its presence does not establish a minimum model for the separate <code>typescript-advanced-types</code> skill. Neither source supplies a matched acceptance-and-cost study for the two pinned pilot skills. <a href="https://github.com/wshobson/agents/blob/c96b5f6552dba32e4492307493ee613581430715/plugins/javascript-typescript/agents/typescript-pro.md">Upstream agent definition</a> · <a href="../pilot/workload/README.md">Pilot workload manifests</a></p>
 <p class="notebooks"><a href="skill-and-agent-routing.md#pilot-upstreams">Open this entry in Markdown</a></p></div></details>
+<details id="source-anthropic-routing" class="record" data-topic="skill-and-agent-routing"><summary>Anthropic’s <em>Building effective agents</em> describes routing by difficulty</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
+<p>In the routing section, Anthropic gives a simple example. A classifier sends common questions to Haiku and harder questions to Sonnet. The signal can come from an LLM or a conventional classifier. The article describes an architecture and gives no measured cost or accuracy for that example. Superpowers puts a similar choice in a skill. <a href="https://www.anthropic.com/research/building-effective-agents">Anthropic engineering article, originally published 19 December 2024</a></p>
+<p class="notebooks"><a href="skill-and-agent-routing.md#anthropic-routing">Open this entry in Markdown</a></p></div></details>
 <details id="source-agent-role-models" class="record" data-topic="skill-and-agent-routing"><summary>Similar controls in roles, commands and prompt files</summary><div class="sourcebody"><p class="metric-label">Skill and agent implementations</p>
 <ul><li><strong>A reviewed workflow.</strong> Anthropic’s code-review command assigns eligibility checks and instruction-file discovery to Haiku, summary and instruction compliance to Sonnet, and bug investigation to Opus. This is a published task-to-tier assignment inside one complete request. The command itself contains no controlled comparison of review quality or spend. <a href="https://github.com/anthropics/claude-plugins-official/blob/d9e78ca5fbf5333a08959c6a0f0ae8cdda83c938/plugins/code-review/commands/code-review.md">First-party command</a></li><li><strong>A configured worker.</strong> Claude Code subagent definitions can select a model and preload full skill bodies. Codex custom-agent TOML files can set <code>model</code> and <code>model_reasoning_effort</code>, and GitHub Copilot's custom agent configuration accepts a model. These controls can bind a task-specific role to a tier. A declared profile is insufficient evidence of an actual invocation or of the best model for a skill. <a href="https://code.claude.com/docs/en/sub-agents">Claude Code subagents</a> · <a href="https://learn.chatgpt.com/docs/agent-configuration/subagents">Codex subagents</a> · <a href="https://docs.github.com/en/copilot/reference/custom-agents-configuration">GitHub Copilot agent configuration</a></li><li><strong>A command or prompt template.</strong> OpenCode commands accept a model override and can run in a background child that returns its result to the parent. VS Code prompt files can name the language model used for that prompt. Both are execution surfaces for a task template. Their documentation supplies no measured price or quality advantage. <a href="https://opencode.ai/docs/commands/#execution">OpenCode command precedence</a> · <a href="https://code.visualstudio.com/docs/agent-customization/prompt-files">VS Code prompt file fields</a></li></ul>
 <p class="notebooks"><a href="skill-and-agent-routing.md#agent-role-models">Open this entry in Markdown</a></p></div></details>
@@ -168,15 +233,18 @@ print(f&quot;Haiku reduction per pass: {saving:.2%}&quot;)</code></pre>
 <p>The June v4 paper compares 18 model–harness configurations on 87 tasks, with and without curated skills. Across its selected trials, average task-macro resolution rose from <strong>33.9% to 50.5%</strong>. With skills, OpenHands with GPT-5.5 reached <strong>67.3% at $1.67 per trial</strong>. The same harness with Claude Opus 4.8 reached <strong>54.1% at $14.02</strong>. These dollar values are mean LiteLLM-computed costs on priced trials. Missing prices in Appendix L remain unknown. The authors selected up to three trials per cell, preferring healthy trials over timeouts, and filtered out low-signal tasks during benchmark construction. The aggregate measures performance on this selected task set. <a href="https://arxiv.org/html/2602.12670v4">Version 4, experiment and Appendix L</a> · <a href="https://github.com/benchflow-ai/skillsbench">Harness and tasks</a> · <a href="https://www.skillsbench.ai/">Live leaderboard with submission and timeout notes</a></p>
 <p>The February v1 release separately reported <strong>27.7%</strong> for Haiku 4.5 with skills, <strong>22.0%</strong> for Opus 4.5 without them and <strong>45.3%</strong> for Opus with them, all in Claude Code on the original 84-task evaluation. Changing which comparison receives skills changes the conclusion. Its Gemini cost comparison used hypothetical standard, uncached prices. Keep those estimates and the original task set separate from v4. <a href="https://arxiv.org/html/2602.12670v1">Version 1, Tables 3 and 13</a></p>
 <p class="notebooks"><a href="skill-outcomes.md#skillsbench">Open this entry in Markdown</a></p></div></details>
-<details id="source-tessl" class="record" data-topic="skill-outcomes"><summary>Tessl · lower cost at a small but observable adherence gap</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
-<p>Tessl evaluated 11 Node.js development skills using up to five scenarios generated from each skill and scored against criteria. With skills, Sonnet 4.6 averaged <strong>93.3% adherence, $0.31 per run and 125.1 s</strong>. Opus 4.7 averaged <strong>94.5%, $1.00 and 158.9 s</strong>. From the rounded means, Sonnet cost 69% less for a 1.2 percentage-point lower score. Haiku 4.5 with skills scored 84.3% at $0.12, above Opus without skills at 80.5%. On Opus itself, enabling skills raised reported cost from $0.61 to $1.00. The article reports 880 evaluations and says nine models, while its headline table lists eight configurations. Costs are platform-reported per run and absent for Codex and Cursor. Its graded adherence percentages do not give a whole-task pass count. <a href="https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47">April experiment and cost table</a> · <a href="https://github.com/mcollina/skills">Source skill collection</a></p>
+<details id="source-tessl" class="record" data-topic="skill-outcomes"><summary>Tessl ran 880 evaluations on 11 Node.js skills</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
+<p><strong>Sonnet 4.6 scored 93.3% for $0.31 per run. Opus 4.7 scored 94.5% for $1.00.</strong> Both had access to the same skills. Sonnet averaged 125.1 seconds per run, Opus 158.9. Baptiste Fernandez and Simon Maple published the results on 21 April 2026. <a href="https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47">Anthropic, OpenAI, or Cursor model for your agent skills? 7 learnings from running 880 evals (including Opus 4.7)</a></p>
+<p>Tessl generated up to five tasks from each of Matteo Collina’s 11 Node.js skills. The agent tackled each task twice per model, once with access to the skill and once without. The score measures how well the result followed criteria drawn from the skill. The authors did not publish counts of tasks that passed every criterion. <a href="https://tessl.io/blog/a-proposed-framework-for-evaluating-skills-research-eng-blog">Evaluation method</a> · <a href="https://github.com/mcollina/skills">Source skill collection</a></p>
+<div class="tablewrap"><table><thead><tr><th>Model</th><th>Score without skill</th><th>Score with skill</th><th>Mean cost per run with skill</th></tr></thead><tbody><tr><td>Claude Opus 4.7</td><td>80.5%</td><td>94.5%</td><td>$1.00</td></tr><tr><td>Claude Opus 4.6</td><td>77.1%</td><td>93.8%</td><td>$0.53</td></tr><tr><td>Claude Sonnet 4.6</td><td>75.6%</td><td>93.3%</td><td>$0.31</td></tr><tr><td>Claude Haiku 4.5</td><td>61.2%</td><td>84.3%</td><td>$0.12</td></tr><tr><td>GPT-5.4</td><td>75.9%</td><td>92.7%</td><td>Unreported</td></tr><tr><td>GPT-5.3-Codex</td><td>75.8%</td><td>91.9%</td><td>Unreported</td></tr><tr><td>GPT-5-Codex</td><td>73.8%</td><td>85.1%</td><td>Unreported</td></tr><tr><td>Cursor Composer 2</td><td>73.6%</td><td>90.5%</td><td>Unreported</td></tr></tbody></table></div>
+<p>Haiku gained the most from adding a skill, up 23.1 percentage points. Opus 4.7’s own cost rose from $0.61 to $1.00 when given the skill. The platform reported no costs for OpenAI or Cursor. The article’s introduction mentions nine models. Its results table names the eight shown here. <a href="https://tessl.io/blog/anthropic-openai-or-cursor-model-for-your-agent-skills-7-learnings-from-running-880-evals-including-opus-47">Tessl’s results and cost breakdown</a></p>
 <p>The earlier three-skill study gives finer-grained results. On the commit-message scenario of <code>nodejs-core</code>, adding the skill changed Haiku from 90% to 86%, Opus from 97% to 90%, and left Sonnet at 100%. On <code>fastify-best-practices</code>, all three improved, with Haiku rising from 34% to 89%. The associated <code>review-model-performance</code> workflow generates scenarios and evaluates variants. Its output can guide a recommendation before runtime. <a href="https://tessl.io/blog/your-skill-works-on-opus-does-it-make-haiku-worse-benchmarking-ai-skills-across-claude-models">March experiment and workflow</a> · <a href="https://docs.tessl.io/improving-your-skills/comparing-with-test-variants">Variant comparison documentation</a></p>
 <p class="notebooks"><a href="skill-outcomes.md#tessl">Open this entry in Markdown</a></p></div></details>
 <details id="source-tessl-followups" class="record" data-topic="skill-outcomes"><summary>Tessl follow-ups · target scores, cheap screening and model revisions</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
 <ul><li><strong>A near match on a cheaper host.</strong> Across a harness run featuring 19 configurations, DeepSeek V4 Flash scored <strong>82.3 at $0.0236/task</strong> with skills, compared with <strong>82.9 at $0.097</strong> for Haiku 4.5. Tessl priced observed token usage at provider rates. The Flash baseline without skills was 64.1. The article reports rubric-score means and describes a long tail of turns. Per-case equivalence and accepted-request totals are unknown. <a href="https://tessl.io/blog/same-quality-a-quarter-of-the-cost-should-deepseek-flash-be-your-model-of-choice">June cost comparison</a></li><li><strong>Cheaper calibration.</strong> Across about 500 skills and 850 tasks, GLM 5.1 and Sonnet 4.6 agreed <strong>88.5%</strong> of the time on whether a skill helped. Tessl reported roughly <strong>28% lower</strong> total evaluation cost on GLM and switched its default for screening. This tests whether two models agree on a decision about skills. It leaves the execution quality of a specific held-out request open. <a href="https://tessl.io/blog/why-were-changing-our-default-eval-model">Evaluation-model decision</a></li><li><strong>Which version executes the skill matters.</strong> Opus 4.7 and 4.8 both scored <strong>88.1</strong> on instruction following with a skill, while averaging 19.2 and 15.0 turns. In another experiment, the same <code>agent-gossip-coordinator</code> skill lifted Kimi K2.5 by 8.0 points and lowered K2.6 by 4.8. The Kimi study used 21 skills and 100 paired scenarios and describes individual skill estimates as noisy. <a href="https://tessl.io/blog/ai-coding-agent-accuracy-opus-47-vs-48">Opus version comparison</a> · <a href="https://tessl.io/blog/kimi-k26-agent-skills-evaluation">Kimi version comparison</a></li></ul>
 <p class="notebooks"><a href="skill-outcomes.md#tessl-followups">Open this entry in Markdown</a></p></div></details>
 <details id="source-skill-transfer" class="record" data-topic="skill-outcomes"><summary>Skill Transfer · a strong model’s skill can lower a weaker model’s pass rate</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
-<p>Lan and colleagues compared the same initial skills in tool-using agents, then used separate training and validation cases to adapt the skills for each weaker model. On the <strong>70-case OfficeQA test split</strong>, GPT-5.4 moved from <strong>52.9% without skills to 57.1% with the original skills</strong>. GPT-4.1-mini went from <strong>17.1% to 8.6%</strong> with those same skills. An adapted version recovered 18.6% on the smaller model. Across eight weak-model/benchmark configurations, six scored worse with the original skill than without it. <a href="https://arxiv.org/html/2611.18624v1">Version 1, Sections 4.1–4.2 and Table 3</a></p>
+<p>Lan and colleagues compared the same initial skills in tool-using agents, then used separate training and validation cases to adapt the skills for each weaker model. On the <strong>70-case OfficeQA test split</strong>, GPT-5.4 moved from <strong>52.9% without skills to 57.1% with the original skills</strong>. GPT-4.1-mini went from <strong>17.1% to 8.6%</strong> with those same skills. An adapted version recovered 18.6% on the smaller model. Across eight weak-model/benchmark configurations, six scored worse with the original skill than without it. <a href="https://arxiv.org/html/2611.18624v1">Version 1, Sections 4.1–4.2 and Table 3</a> · <a href="https://arxiv.org/pdf/2611.18624v1#page=8">Table 3 in the PDF, page 8</a></p>
 <p>On the <strong>150-case DABench test split</strong>, GPT-5.4-mini with its adapted skill and GPT-5.4 with the original skill both reached <strong>86.0%</strong>. The mini model scored 81.3% with the original skill. This matches an aggregate pass rate after a skill revision. The paper does not establish equal case-by-case outcomes or a dollar saving after training and adaptation. The project’s fixed-upstream experiment can test the original-skill comparison as written. <a href="https://arxiv.org/html/2611.18624v1">Study and tables</a> · <a href="https://github.com/Yifan-Lan/Skill-Transfer">Adaptation and evaluation code</a></p>
 <p class="notebooks"><a href="skill-outcomes.md#skill-transfer">Open this entry in Markdown</a></p></div></details>
 <details id="source-swe-skills-bench" class="record" data-topic="skill-outcomes"><summary>SWE-Skills-Bench · near-zero average uplift hides reversals on real repositories</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
@@ -195,11 +263,18 @@ print(f&quot;Haiku reduction per pass: {saving:.2%}&quot;)</code></pre>
 <ul><li><strong>SkillTriage.</strong> Dong and colleagues reconstructed paired cases from SkillsBench and SWE-Skills-Bench. They attributed <strong>125 functional failures and 182 efficiency regressions</strong> to individual skills. Of the latter, 114 involved excess procedure, including 67 cases of excess verification. These counts describe the selected cases. Estimating a population failure rate would require a denominator of eligible attempts. <a href="https://arxiv.org/html/2608.11888v1">Paper and attribution method</a> · <a href="https://www.microsoft.com/en-us/research/publication/agent-skills-can-be-harmful-an-empirical-study-of-skill-induced-failures-in-llm-agents/">Microsoft Research publication</a></li><li><strong>The Regression Tax.</strong> Tank and Nama compared nearly 6,000 office-automation runs across two benchmarks and three model–harness stacks. They counted lost solves and newly solved cases separately. Their analyses include cases where a skill description influenced the agent even without invocation and where following a procedure displaced verification of the output. These mechanisms motivate preserving both task-level verdicts and traces when reading an aggregate improvement. <a href="https://arxiv.org/html/2607.22520v1">Study and examples</a></li><li><strong>Soarr01/skillbench.</strong> A community experiment injected four skills into the system prompt across three Claude Code model tiers. All 12 comparisons reported 25/35 oracle passes in both arms. The CLI’s estimated cost increased for <code>systematic-debugging</code> by 40.5% on Opus 4.8 and 26.9% on Haiku 4.5. The fixture emphasizes bug-fixing, and the metric is the oracle-scored subset of a ten-task suite. This is a fixed-injection comparison. <a href="https://github.com/Soarr01/skillbench/blob/main/benchmarks/models-2026-06-28.md">Dated model matrix and limitations</a> · <a href="https://github.com/Soarr01/skillbench">Harness and accounting description</a></li></ul>
 <p class="notebooks"><a href="skill-outcomes.md#regressions">Open this entry in Markdown</a></p></div></details>
 <details id="source-retrieval" class="record" data-topic="skill-outcomes"><summary>Which skill the agent sees also changes the measured benefit</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
+<ul><li><strong>Vercel tested how agents find Next.js 16 documentation.</strong> On the same suite, 53% of tasks passed without docs, 53% with an available skill, 79% with instructions to invoke it, and 100% with an 8 KB docs index in <code>AGENTS.md</code>. With the skill available by default, the agent skipped it in 56% of cases. This experiment varied how documentation reached the agent. <a href="https://vercel.com/blog/agents-md-outperforms-skills-in-our-agent-evals">Vercel’s experiment and pass rates</a></li></ul>
 <p>Liu and colleagues moved from supplying a hand-curated skill to retrieving candidates from a pool of about 34,000 real skills. Under the hardest retrieval conditions, pass rates approached the no-skill baseline. With retrieval and query-specific refinement, Claude Opus 4.6 rose from 57.7% to 65.5% on Terminal-Bench 2.0. The intervention changes available guidance with the executing model held fixed. This distinguishes the cost of finding an appropriate skill from the cost of deciding which model should execute it. <a href="https://arxiv.org/html/2604.04323v1">Study</a> · <a href="https://github.com/UCSB-NLP-Chang/Skill-Usage">Retrieval and refinement code</a></p>
 <p class="notebooks"><a href="skill-outcomes.md#retrieval">Open this entry in Markdown</a></p></div></details>
 <details id="source-harness-evidence" class="record" data-topic="skill-outcomes"><summary>Execution and scoring details that change the comparison</summary><div class="sourcebody"><p class="metric-label">Model × skill outcomes</p>
 <ul><li><strong>Confirm the model actually used.</strong> The AWS Labs HCLS evaluation registered 38 domain skills. Its technical report documents a provenance correction. A Strands CLI argument labelled a run as Sonnet 4.6 while the backend silently selected Sonnet 4.5. Kiro CLI used automatic selection. This is a concrete reason to preserve the observed model alongside the requested one. <a href="https://github.com/awslabs/hcls-agent-skills/blob/main/eval/TECHNICAL_REPORT.md">AWS Labs technical report, Section 2.3</a></li><li><strong>Name the harness and retry policy.</strong> GitHub compared Copilot CLI to vendor harnesses with the executing model held fixed. On SkillsBench, the direction of the resolution difference varied by model family. GitHub reports the best of five runs for benchmarks under 100 instances. Its separate TerminalBench2 cost analysis reran infrastructure failures. Those choices matter when comparing to a protocol that retains its first assigned attempt. <a href="https://github.blog/ai-and-ml/github-copilot/evaluating-performance-and-efficiency-of-the-github-copilot-agentic-harness-across-models-and-tasks/">GitHub engineering study and methodology</a></li><li><strong>Separate price from viability.</strong> PyMC Labs tested five Bayesian modelling tasks, three repeats per condition. A domain skill raised viability from <strong>60% to 93%</strong>, while reported mean cost increased from <strong>$0.43 to $0.71 per run</strong>. Viability required working sampling output and basic convergence. The study also scored quality separately among viable outputs. It varied the skill in one agent and supplies no cross-tier price comparison. <a href="https://www.pymc-labs.com/blog-posts/improving-ai-agent-performance-with-domain-skills">Experiment, Tables 4 and cost/efficiency results</a></li></ul>
 <p class="notebooks"><a href="skill-outcomes.md#harness-evidence">Open this entry in Markdown</a></p></div></details>
+<details id="source-oh-my-openagent" class="record" data-topic="field-implementations"><summary>Oh My OpenAgent picks a worker by task category</summary><div class="sourcebody"><p class="metric-label">Field implementations</p>
+<p>The coordinator calls <code>task</code> with a category and a list of skills. In the OpenCode edition, <code>quick</code> assigns a small, single-file edit to GPT-6 Luna Fast at low effort. <code>ultrabrain</code> assigns a hard reasoning problem to GPT-6.2 Astra at maximum effort. The worker receives the named skills in its prompt. The project publishes these defaults. Their cost per accepted task is unknown. GitHub displayed about 71,300 stars on 1 December 2026. <a href="https://github.com/code-yeongyu/oh-my-openagent">Repository</a> · <a href="https://github.com/code-yeongyu/oh-my-openagent/blob/ef823def6b4420a50280d28f2ef55a4f3cda0d2c/docs/guide/orchestration.md#categories--skills">Delegation guide</a> · <a href="https://github.com/code-yeongyu/oh-my-openagent/blob/ef823def6b4420a50280d28f2ef55a4f3cda0d2c/packages/omo-opencode/src/tools/delegate-task/openai-categories.ts">Category definitions</a></p>
+<p class="notebooks"><a href="field-implementations.md#oh-my-openagent">Open this entry in Markdown</a></p></div></details>
+<details id="source-claude-code-router" class="record" data-topic="field-implementations"><summary>Claude Code Router gives the parent a model menu</summary><div class="sourcebody"><p class="metric-label">Field implementations</p>
+<p>An operator describes the available models. The project's example assigns code search, summaries and small edits to a fast, low-cost model. The gateway adds those descriptions to Claude Code's delegation tool. The parent puts its choice in a tag at the start of the worker prompt. The gateway reads the tag, removes it and routes the request. Request logs expose the resolved model. The cited guide gives no comparison of graded outcomes or spend. GitHub displayed about 38,400 stars on 1 December 2026. <a href="https://github.com/musistudio/claude-code-router">Repository</a> · <a href="https://github.com/musistudio/claude-code-router/blob/6b6ca0cbc47398fb95d55cf01cc5734d45da1130/docs/src/content/docs/en/configuration/routing.md">Routing guide</a> · <a href="https://github.com/musistudio/claude-code-router/blob/6b6ca0cbc47398fb95d55cf01cc5734d45da1130/packages/core/src/gateway/claude-code-router-plugin.ts">Gateway implementation</a></p>
+<p class="notebooks"><a href="field-implementations.md#claude-code-router">Open this entry in Markdown</a></p></div></details>
 <details id="source-swe-router-skill" class="record" data-topic="field-implementations"><summary>A skill that recommends the cheapest model above a quality floor</summary><div class="sourcebody"><p class="metric-label">Field implementations</p>
 <p>The <code>/swe-router</code> skill reads the change and repository, assigns a complexity bucket and sets a quality floor. It looks up models in a benchmark and recommends one the developer can select. It can also advise staying put. The switch is manual. This is a close precedent for publishing a recommendation grounded in evaluations. The key used for lookup is a class of changes. <a href="https://github.com/aarora79/agentic-coding-harness-benchmarks/tree/5749cfa9bbea0e38b8e12fc668e96cd456fd5252">Skill and source repository</a> · <a href="https://github.com/aarora79/agentic-coding-harness-benchmarks/blob/5749cfa9bbea0e38b8e12fc668e96cd456fd5252/docs/swe-router-evaluation.md">Evaluation and joined per-task results</a></p>
 <p>The evaluation joins recommendations to existing runs on the same 21 tasks. The selected runs total $137.16 and average 78.99 on the judge's 100-point scale. Always using Opus 5 totals $251.04 and scores 82.83. Four requests had no model above the floor. Across three classifications with the same prompt, all three agreed on the floor on only 14/21 tasks. This is an in-sample cost–quality tradeoff. An independently held-out run including recommendation overhead would answer a different question. <a href="https://github.com/aarora79/agentic-coding-harness-benchmarks/blob/5749cfa9bbea0e38b8e12fc668e96cd456fd5252/docs/swe-router-evaluation.md">Evaluation, table and caveats</a></p>
@@ -287,80 +362,74 @@ print(f&quot;Haiku reduction per pass: {saving:.2%}&quot;)</code></pre>
 <details id="source-more-routing-methods" class="record" data-topic="routing-research"><summary>Additional approaches, implementations and benchmarks</summary><div class="sourcebody"><p class="metric-label">Routing research</p>
 <div class="tablewrap"><table><thead><tr><th>Approach</th><th>What changes for a request</th><th>Connection to the pilot and source</th></tr></thead><tbody><tr><td>AutoMix, NeurIPS 2024</td><td>A few-shot verifier estimates the reliability of an intermediate answer. A policy accounts for noisy confidence before escalating.</td><td>An acceptance signal that is available at run time can trigger additional calls. <a href="https://proceedings.neurips.cc/paper_files/paper/2024/hash/ecda225cb187b40ea8edc1f46b03ffda-Abstract-Conference.html">Paper</a> · <a href="https://github.com/automix-llm/automix">Code</a></td></tr><tr><td>BEST-Route, 2025</td><td>The router chooses both a model and a number of sampled responses.</td><td>Table 2 reports a 20% cost reduction and a 0.50% improvement in response quality versus always-GPT-4o after adding Codestral-22b on coding queries. The paper uses an armoRM reward score. This result measures judged response quality. <a href="https://arxiv.org/html/2506.22716">Paper, §§4–5 and Table 2</a> · <a href="https://github.com/microsoft/best-route-llm">Microsoft code</a></td></tr><tr><td>R2-Router, ICML 2026</td><td>Routes among combinations of candidate model and output-length budget.</td><td>Two configurations of the same model can occupy different places on a cost–quality curve. Output limits and a harness’s reasoning-effort settings are distinct controls. <a href="https://proceedings.mlr.press/v306/xue26h.html">Paper</a></td></tr><tr><td>Router-R1, NeurIPS 2025</td><td>An LLM alternates reasoning, model calls and integration of returned answers. Evaluated on seven QA benchmarks.</td><td>Each downstream call belongs to the same parent query. <a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/ceaa137fce916aba5c65fceb1309088b-Abstract-Conference.html">Paper</a> · <a href="https://github.com/ulab-uiuc/Router-R1">Implementation</a></td></tr><tr><td>MasRouter, ACL 2025</td><td>Selects a collaboration mode, assigns roles and then selects LLMs for those roles.</td><td>The additional agents and their communication change the unit of cost. <a href="https://aclanthology.org/2025.acl-long.757/">Paper</a></td></tr><tr><td>MeterRouter, November 2026 preprint</td><td>Uses the caller’s budget to select roles, models and links between agents while building a team.</td><td>The budget influences both model assignment and when the team stops expanding. <a href="https://arxiv.org/abs/2611.34327">Paper</a></td></tr><tr><td>CARROT and SPROUT, 2025</td><td>Estimates quality and cost per candidate and per query. SPROUT supplies model outcomes for studying the trade-off.</td><td>An explicit cost prediction can account for varying response lengths. <a href="https://arxiv.org/abs/2502.03261">Paper</a></td></tr><tr><td>IRT-Router, ACL 2025</td><td>Uses item response theory to relate model capabilities to query characteristics.</td><td>One way to learn difficulty and capability jointly when a human-written label is too coarse. <a href="https://aclanthology.org/2025.acl-long.761/">Paper</a></td></tr><tr><td>GraphRouter, ICLR 2025</td><td>Predicts a model’s cost and effectiveness from a graph of tasks, queries and models.</td><td>Few-shot evidence can be attached to a new model without refitting the whole router. <a href="https://proceedings.iclr.cc/paper_files/paper/2025/hash/41b6674c28a9b93ec8d22a53ca25bc3b-Abstract-Conference.html">Paper</a></td></tr><tr><td>UniRoute</td><td>Predicts suitability for candidate models absent during router training.</td><td>Tests updating a model catalog. The paper evaluates more than 30 unseen models. <a href="https://arxiv.org/abs/2502.08773v2">Paper</a></td></tr><tr><td>EmbedLLM, ICLR 2025</td><td>Learns model representations for downstream applications including routing.</td><td>A learned model profile is an alternative input to the selection decision. <a href="https://proceedings.iclr.cc/paper_files/paper/2025/hash/bf5e4b85d203481d6e37bd32d9600162-Abstract-Conference.html">Paper</a></td></tr><tr><td>Zooter</td><td>Uses training-time reward judgments to learn a query-to-expert selector.</td><td>Matching a task to a particular strength can matter even for models in a similar tier. <a href="https://arxiv.org/abs/2311.08692">Paper</a></td></tr><tr><td>Avengers-Pro, 2025</td><td>Clusters queries and selects a model by a weighted performance and efficiency score.</td><td>Its authors report 27% lower cost at comparable mean accuracy to GPT-5-medium across six benchmarks and eight candidates. <a href="https://arxiv.org/abs/2508.12631">Paper</a></td></tr><tr><td>RouterArena</td><td>Evaluates routers across domains and difficulty levels and compares quality, cost, latency and robustness.</td><td>Router rankings depend on the metrics used and the candidate pool available to each. <a href="https://arxiv.org/abs/2510.00202">Paper</a></td></tr><tr><td>LLMRouter and xRouteBench, 2026</td><td>A common library and replay framework for more than 16 routing methods, including single-turn, multi-turn and personalized routers.</td><td>Relevant for comparing policies against a stable bank of previously observed outcomes. <a href="https://arxiv.org/abs/2608.06867">Paper</a> · <a href="https://github.com/ulab-uiuc/LLMRouter">Library</a> · <a href="https://huggingface.co/datasets/ulab-ai/xRouteBench">Dataset</a></td></tr></tbody></table></div>
 <p>The closest comparison to this repository’s primary endpoint is a complete issue whose final patch passes tests. A classifier can match average accuracy by changing which questions it gets right. A tool-call router can improve argument selection while leaving downstream recovery unmeasured. A coding router can pass a different set of issues at the same aggregate rate. Checking the same held-out requests, their individual acceptance verdicts and the total cost of every attempt makes those differences visible. <a href="../PROTOCOL.md">Pilot protocol</a></p>
-<p class="notebooks"><a href="routing-research.md#more-routing-methods">Open this entry in Markdown</a></p></div></details></div><p id="empty" hidden>No sections match these filters.</p>
-</article>
-<nav class="pager" aria-label="Continue the walkthrough"><a id="prev" href="#recommend">← Previous</a><span id="position"></span><a id="next" href="#delegate">Next chapter →</a></nav>
-</main></div>
-<footer>External research reviewed on 1 December 2026. &nbsp; <a href="README.md">Scope and search method</a></footer>
+<p class="notebooks"><a href="routing-research.md#more-routing-methods">Open this entry in Markdown</a></p></div></details></div>
+</details>
+<footer><a href="README.md">Research scope and Markdown notes</a> · <a href="#tessl">Back to Tessl’s results</a></footer>
+</main>
+
 <script>
-'use strict';
-const chapters = Array.from(document.querySelectorAll('main > article'));
-const chapterLinks = Array.from(document.querySelectorAll('aside nav a'));
-const records = Array.from(document.querySelectorAll('.record'));
-const search = document.querySelector('#search'), topic = document.querySelector('#topic');
-const haystacks = records.map(record => record.textContent.toLowerCase());
+const library = document.getElementById('library');
+const records = Array.from(library.querySelectorAll('.record'));
+const search = document.getElementById('search');
+const topic = document.getElementById('topic');
+const textByRecord = records.map(record => record.textContent.toLowerCase());
+
 function filterRecords() {
   const words = search.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   let count = 0;
   records.forEach((record, i) => {
-    record.hidden = Boolean(topic.value && record.dataset.topic !== topic.value) || !words.every(word => haystacks[i].includes(word));
+    const matchesText = words.every(word => textByRecord[i].includes(word));
+    const matchesTopic = !topic.value || record.dataset.topic === topic.value;
+    record.hidden = !(matchesText && matchesTopic);
     if (!record.hidden) count++;
   });
-  document.querySelector('#status').textContent = count + ' of ' + records.length + ' evidence sections';
-  document.querySelector('#empty').hidden = count !== 0;
+  document.getElementById('status').textContent = count ? count + ' of ' + records.length + ' entries' : 'No entries match.';
 }
-function resetFilters() { search.value = ''; topic.value = ''; filterRecords(); }
+function clearFilters() {
+  search.value = '';
+  topic.value = '';
+  filterRecords();
+}
 search.addEventListener('input', filterRecords);
 topic.addEventListener('change', filterRecords);
-document.querySelector('#clear').addEventListener('click', () => {resetFilters(); search.focus();});
-function showPage(focus) {
-  const hash = location.hash.slice(1);
-  const target = document.getElementById(hash);
-  const record = target && target.classList.contains('record') ? target : null;
-  const page = record ? document.querySelector('#library') : chapters.includes(target) ? target : chapters[0];
-  const index = chapters.indexOf(page);
-  chapters.forEach(chapter => chapter.hidden = chapter !== page);
-  chapterLinks.forEach(link => {
-    if (link.hash === '#' + page.id) link.setAttribute('aria-current', 'step');
-    else link.removeAttribute('aria-current');
-  });
-  const prev = document.querySelector('#prev'), next = document.querySelector('#next');
-  prev.hidden = index === 0;
-  prev.href = '#' + chapters[Math.max(0, index - 1)].id;
-  next.href = '#' + chapters[(index + 1) % chapters.length].id;
-  next.textContent = index === chapters.length - 1 ? 'Restart walkthrough →' : index === chapters.length - 2 ? 'Browse the evidence →' : 'Next chapter →';
-  document.querySelector('#position').textContent = page.id === 'library' ? 'Evidence library' : 'Chapter ' + (index + 1) + ' of 6';
-  if (record) {
-    if (record.hidden) resetFilters();
-    record.open = true;
-    record.scrollIntoView({block:'start'});
-    if (focus) record.querySelector('summary').focus({preventScroll:true});
-  } else if (focus && hash !== 'content') {
-    const title = page.querySelector('h2');
-    title.tabIndex = -1;
-    title.focus({preventScroll:true});
-    page.scrollIntoView({block:'start'});
+document.getElementById('clear').addEventListener('click', () => { clearFilters(); search.focus(); });
+
+function openSource(hash) {
+  // The earlier walkthrough linked to its TwinRouterBench chapter with this fragment.
+  const id = hash === '#alternative' ? 'source-twinrouterbench' : hash.slice(1);
+  const target = document.getElementById(id);
+  if (!target || !library.contains(target)) return;
+  library.open = true;
+  if (target.classList.contains('record')) {
+    if (target.hidden) clearFilters();
+    target.open = true;
   }
+  target.scrollIntoView();
 }
-const workload = {
-  release: {caption:'Six release tasks · five repeats each',rows:[['Haiku 5.5','30/30','$0.11393','$0.00380','12.50 s'],['Sonnet 5.5','30/30','$1.36708','$0.04557','10.40 s']],note:'All 60 runs in this release comparison record a release skill call. Prices include cache usage. The lower-cost model took longer at the median.'},
-  all: {caption:'Six release and six migration tasks · five repeats each',rows:[['Haiku 5.5','58/60','$0.24685','$0.00426','12.73 s'],['Sonnet 5.5','60/60','$2.74878','$0.04581','10.40 s']],note:'Haiku missed two migration attempts. Total spend includes both failures. The two task families used their corresponding comprehensive skills.'}
+window.addEventListener('hashchange', () => openSource(location.hash));
+document.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', () => openSource(link.hash)));
+
+const workloads = {
+  release: {caption:'Six release tasks · five runs each', rows:[['Haiku 5.5','30/30','$0.11393','$0.00380'],['Sonnet 5.5','30/30','$1.36708','$0.04557']], note:'With six migration tasks added, Haiku passed 58/60 runs. Sonnet passed 60/60.'},
+  all: {caption:'Six release and six migration tasks · five runs each', rows:[['Haiku 5.5','58/60','$0.24685','$0.00426'],['Sonnet 5.5','60/60','$2.74878','$0.04581']], note:'Haiku missed two migration runs. Both failures count toward the total cost.'}
 };
-document.querySelectorAll('[data-workload]').forEach(button => button.addEventListener('click', () => {
-  const item = workload[button.dataset.workload], rows = document.querySelector('#v-rows');
-  rows.replaceChildren();
-  item.rows.forEach(values => {const row = rows.insertRow(); values.forEach(value => row.insertCell().textContent = value);});
-  document.querySelector('#v-caption').textContent = item.caption;
-  document.querySelector('#v-note').textContent = item.note;
-  document.querySelectorAll('[data-workload]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
+const buttons = document.querySelectorAll('[data-workload]');
+buttons.forEach(button => button.addEventListener('click', () => {
+  const data = workloads[button.dataset.workload];
+  const body = document.getElementById('v-rows');
+  body.replaceChildren();
+  data.rows.forEach(values => {
+    const row = body.insertRow();
+    values.forEach(value => row.insertCell().textContent = value);
+  });
+  document.getElementById('v-caption').textContent = data.caption;
+  document.getElementById('v-note').textContent = data.note;
+  buttons.forEach(other => other.setAttribute('aria-pressed', String(other === button)));
 }));
-document.querySelector('.skip').addEventListener('click', event => {
-  event.preventDefault();
-  document.querySelector('#content').focus();
-});
-document.documentElement.classList.add('enhanced');
-window.addEventListener('hashchange', () => showPage(true));
+document.querySelector('.switch').hidden = false;
+document.querySelector('.filters').hidden = false;
 filterRecords();
-showPage(false);
+openSource(location.hash);
 </script>
-</body></html>
+</body>
+</html>
