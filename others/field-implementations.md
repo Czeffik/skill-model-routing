@@ -2,6 +2,31 @@
 
 These sources cover a second decision after choosing a skill. Who does the work, when can another model take over, and what does the complete job cost? The figures below belong to the cited workloads.
 
+<a id="jev-open-swe"></a>
+
+## Open SWE chooses a model for the whole coding thread
+
+TypeSafe's Jev reads a request and answers questions with a fixed set of possible answers. For model routing, an application can describe the work each available model handles, ask Jev to choose a tier, then send the original request to the corresponding model. Jev is hosted and its weights are proprietary. OpenRouter offers this as a service under `typesafe/jev-router`, where the policy selects both the model and its reasoning effort. [TypeSafe's decision interface](https://docs.typesafe.ai/concepts/system-one) · [Model availability](https://openrouter.ai/blog/insights/what-is-jev/) · [OpenRouter's Jev Router](https://openrouter.ai/docs/guides/routing/routers/jev-router)
+
+LangChain's MIT-licensed Open SWE provides a coding example. In the published experiment, the first human message determined the model for the entire thread. A live A/B test across **973 threads** compared a three-tier router with running every thread on GPT-6 Astra. Median cost per thread was **$0.94 routed and $2.61 on Astra**. A PR was merged in 29.2% and 27.3% of threads, respectively (p = 0.49). The cost observations cover September 16–22. The public commit that replaced the LLM classifier with Jev dates to September 27. LangChain reports that the switch made classification almost 50 times faster. The incremental effect of Jev on cost per thread remains unknown. [LangChain's experiment and outcomes](https://www.langchain.com/blog/how-to-build-a-model-router-in-the-harness) · [Open SWE source and license](https://github.com/langchain-ai/open-swe) · [Dated Jev integration and code diff](https://github.com/langchain-ai/open-swe/commit/a28480fe38683ad932d460db450eb8ebf042f748)
+
+<a id="jev-codex"></a>
+
+## Jev in Codex — choosing the root model, a child or the next step
+
+The `suenot/codex-jev-router` project published a four-arm comparison on six synthetic tasks. Each task ran three times per arm. All **18/18 runs in each arm** passed the strict checks. The figures below are the authors' API-price estimates from recorded usage across the workflow. The fixed-child total includes a retry. The optional-delegation arm spawned zero children. The MIT repository keeps the model router for reproduction and now defaults to a local evidence-search tool. [Audited run and per-task results](https://github.com/suenot/codex-jev-router-benchmarks/blob/3af424ba50249646c530d4bd434b7db9b521da9d/benchmarks/mixed-2026-09-26/REPORT.md) · [Implementation status](https://github.com/suenot/codex-jev-router)
+
+| How Codex handled the task | Estimated total for 18 runs |
+|---|---:|
+| Single Sol xhigh session | $0.337455 |
+| Sol xhigh with optional delegation | $0.346462 |
+| Parent and a fixed Sol high child | $0.786760 |
+| Parent and a Jev-selected child | $0.572820 |
+
+Choosing the child with Jev saved **27.2%** against using the fixed child. The same workflow cost **69.7% more** than the single session. Choosing the **root** before launching Codex gave a different trade-off on 12 Django source-reading tasks run twice each. The Jev-selected roots passed 21/24 for $0.184377. The historical Sol high control passed 22/24 for $0.452677. This second comparison used selected tasks and a previously recorded control. [Four-arm audit and direct-root comparison](https://github.com/suenot/codex-jev-router-benchmarks/blob/3af424ba50249646c530d4bd434b7db9b521da9d/BENCHMARK.md#direct-routing-before-the-root-codex-turn)
+
+Two other MIT projects expose different places to make the decision. **optim-jev** can set a Codex child's model and effort when the parent calls `spawn_agent`. Its Codex hook sees the task name and recent parent prompts, while the delegated instructions arrive encrypted. **JevAgentHarness** can switch models between steps of one running agent. In the authors' 20-task Terminal-Bench 2.0 Codex check, both policies solved 17/20. Step routing cut estimated cost by 6.5% and increased elapsed time by 47%. The authors disabled multi-agent tools for that check. [optim-jev adapter](https://github.com/Oqura-ai/optim-jev/blob/main/docs/codex.md#how-it-works) · [JevAgentHarness results](https://github.com/JevAgentHarness/JevAgentHarness/blob/f2932199e1ef1d9f089b51d39430c87be0f560b5/README.md#results) · [Benchmark setup](https://github.com/JevAgentHarness/JevAgentHarness/tree/f2932199e1ef1d9f089b51d39430c87be0f560b5/bench)
+
 <a id="oh-my-openagent"></a>
 ## Oh My OpenAgent picks a worker by task category
 
